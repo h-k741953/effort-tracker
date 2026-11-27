@@ -45,7 +45,7 @@
    - 引き受けるもの: provider がロールの作成時に `iam:PutRolePermissionsBoundary` を別に呼ぶなら（未確認）、CI は新しいロールを作れず `AccessDenied` で落ちる
 3. **Budget Action を持つ Budget（予測）と、通知だけを持つ Budget（実績）の2つとも、自己保護の対象にする**（旧 Q-15 = (b)）
    - 理由: 実績の閾値の通知と、それを受ける CloudFront の従量遮断回路の起動も、CI から外せなくする
-     - 注記（起草側。選択肢を示した後のレビューで足した。上の理由の字句は選択時のまま残す）: CI から外せなくなるのは、**Budget の側の通知の設定の書き換えに限る**。通知を受ける SNS のトピック・購読と遮断 Lambda の側は、デプロイロールが `sns:Unsubscribe`・`sns:SetTopicAttributes`・`sns:DeleteTopic` と `lambda:*` を持つため、引き続き CI から止めうる（`docs/specs/infra-terraform.md` 12-39・12-41 末尾。「残る限界」の3つ目）
+     - 注記（起草側。選択肢を示した後のレビューで足した。上の理由の字句は起草時の字句のまま（選択肢の説明を言い換えたもの）残す）: CI から外せなくなるのは、**Budget の側の通知の設定の書き換えに限る**。通知を受ける SNS のトピック・購読と遮断 Lambda の側は、デプロイロールが `sns:Unsubscribe`・`sns:SetTopicAttributes`・`sns:DeleteTopic` と `lambda:*` を持つため、引き続き CI から止めうる（`docs/specs/infra-terraform.md` 12-39・12-41 末尾。「残る限界」の3つ目）。言い過ぎは選択肢を示した時点の説明にもあった。正しい範囲（Budget の側の設定の書き換えに限る）でも (b) でよいかは、承認時に人間が確かめる
    - 引き受けるもの: どちらの Budget の閾値・通知を改めるときも、人間の apply になる
 4. **人間が apply するリソースを、CI と同じ構成（`infra/terraform`）・同じ state に置いたまま、Deny 文で守る**（旧 Q-16 = (a)）
    - 理由: 凍結ポリシーと同じ形であり、state の移し替えも、構成の間の参照の組み立て直しも要らない
