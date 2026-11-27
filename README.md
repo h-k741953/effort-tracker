@@ -140,6 +140,7 @@ ADR は Nygard 形式。**書き換えず、覆すときは新しい ADR で置�
 | [0023](docs/adr/0023-auto-provision-contract-on-first-login.md) | ログインした技術者に、初回ログイン時にシステムが契約を1件自動で用意する | 人間 |
 | [0024](docs/adr/0024-narrow-deploy-role-iam-with-self-protection.md) | デプロイロールの IAM 権限を Action と Resource の単位で狭め、自身と凍結ポリシーへの書き込みを拒む | 人間 |
 | [0025](docs/adr/0025-reference-model-with-infra-in-exclusion-axis.md) | Issue と docs のレファレンス型運用を引き継ぎ、プロセス検査の除外軸に infra/ を加える | 人間 |
+| [0026](docs/adr/0026-permissions-boundary-and-guardrail-self-protection.md) | デプロイロールが作るロールに permissions boundary を課し、Budget 系のリソースと boundary を自己保護の対象に加える（提案中） | 人間 |
 
 **承認済みの ADR はすべて人間が決定者である。** これは偶然ではなく、`CLAUDE.md` が「技術選定の変更（ADR が必要な判断）」を人間の責務に置いているためである。AI が単独で「承認済み」の ADR を起票することを禁じている。
 
