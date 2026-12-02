@@ -66,6 +66,49 @@ override_resource {
   override_during = plan
 }
 
+# 2026-11-27 追記（#161）: 実装はデプロイロールのポリシーから、Budget Action の実行ロール・2つの Budget・
+# Budget Action・boundary ポリシーの ARN を参照する。plan 下で本文が unknown にならないよう、同じく
+# 目印付きの互いに異なるダミー値に確定させる（boundary は構成にまだ無い間、警告が出るだけ）。
+override_resource {
+  target = aws_iam_role.budget_action_execution
+  values = {
+    arn = "arn:aws:iam::123456789012:role/effort-tracker-budget-action-execution-override-marker"
+  }
+  override_during = plan
+}
+
+override_resource {
+  target = aws_iam_policy.permissions_boundary
+  values = {
+    arn = "arn:aws:iam::123456789012:policy/effort-tracker-permissions-boundary-override-marker"
+  }
+  override_during = plan
+}
+
+override_resource {
+  target = aws_budgets_budget.actual
+  values = {
+    arn = "arn:aws:budgets::123456789012:budget/effort-tracker-actual-override-marker"
+  }
+  override_during = plan
+}
+
+override_resource {
+  target = aws_budgets_budget.forecasted
+  values = {
+    arn = "arn:aws:budgets::123456789012:budget/effort-tracker-forecasted-override-marker"
+  }
+  override_during = plan
+}
+
+override_resource {
+  target = aws_budgets_budget_action.freeze_on_forecast
+  values = {
+    arn = "arn:aws:budgets::123456789012:budget/effort-tracker-forecasted-override-marker/action/00000000-0000-0000-0000-000000000000"
+  }
+  override_during = plan
+}
+
 # --- AC-10-4-o: デプロイロールのポリシー（Action = "*" を持たない） -------
 run "deploy_role_policy_has_no_wildcard_action" {
   command = plan
@@ -180,8 +223,8 @@ run "deploy_role_policy_iam_passrole_is_limited_to_services" {
   }
 
   assert {
-    condition     = alltrue([for stmt in [for stmt in jsondecode(aws_iam_role_policy.github_actions_deploy.policy).Statement : stmt if stmt.Effect == "Allow" && contains(try(tolist(stmt.Action), [stmt.Action]), "iam:PassRole")] : try(alltrue([for v in try(tolist(stmt.Condition.StringEquals["iam:PassedToService"]), [stmt.Condition.StringEquals["iam:PassedToService"]]) : contains(["lambda.amazonaws.com", "scheduler.amazonaws.com", "budgets.amazonaws.com"], v) && !strcontains(v, "*")]), false)])
-    error_message = "iam:PassedToService の各値は lambda.amazonaws.com・scheduler.amazonaws.com・budgets.amazonaws.com のいずれかで、* を含んではならない（10-4-o (4)）"
+    condition     = alltrue([for stmt in [for stmt in jsondecode(aws_iam_role_policy.github_actions_deploy.policy).Statement : stmt if stmt.Effect == "Allow" && contains(try(tolist(stmt.Action), [stmt.Action]), "iam:PassRole")] : try(alltrue([for v in try(tolist(stmt.Condition.StringEquals["iam:PassedToService"]), [stmt.Condition.StringEquals["iam:PassedToService"]]) : contains(["lambda.amazonaws.com", "scheduler.amazonaws.com"], v) && !strcontains(v, "*")]), false)])
+    error_message = "iam:PassedToService の各値は lambda.amazonaws.com・scheduler.amazonaws.com の2つのいずれかで、* を含んではならない（10-4-o (4)。2026-11-30 追記の改め・AC-7-8 ⑪）"
   }
 
   assert {
@@ -211,8 +254,8 @@ run "deploy_role_policy_has_self_protection_deny" {
   }
 
   assert {
-    condition     = anytrue([for stmt in [for stmt in jsondecode(aws_iam_role_policy.github_actions_deploy.policy).Statement : stmt if stmt.Effect == "Deny"] : alltrue([for n in var.self_protection_deny_actions : contains(try(tolist(stmt.Action), [stmt.Action]), n)]) && !anytrue([for a in try(tolist(stmt.Action), [stmt.Action]) : startswith(a, "iam:Get") || startswith(a, "iam:List")]) && !contains(keys(stmt), "Condition") && !anytrue([for r in try(tolist(stmt.Resource), [stmt.Resource]) : strcontains(r, "*")]) && toset(try(tolist(stmt.Resource), [stmt.Resource])) == toset([aws_iam_role.github_actions_deploy.arn, aws_iam_policy.budget_freeze_new_resources.arn]) && length(try(tolist(stmt.Resource), [stmt.Resource])) == 2])
-    error_message = "Deny の文のうち少なくとも1つが、(i) 10個を含み (ii) iam:Get・iam:List を含まず (iii) Condition を持たず (iv) Resource が * を含まずデプロイロールと凍結ポリシーの ARN（構成側の属性）の2つだけでなければならない（10-4-o (5)）"
+    condition     = anytrue([for stmt in [for stmt in jsondecode(aws_iam_role_policy.github_actions_deploy.policy).Statement : stmt if stmt.Effect == "Deny"] : alltrue([for n in var.self_protection_deny_actions : contains(try(tolist(stmt.Action), [stmt.Action]), n)]) && !anytrue([for a in try(tolist(stmt.Action), [stmt.Action]) : startswith(a, "iam:Get") || startswith(a, "iam:List")]) && !contains(keys(stmt), "Condition") && !anytrue([for r in try(tolist(stmt.Resource), [stmt.Resource]) : strcontains(r, "*")])])
+    error_message = "Deny の文のうち少なくとも1つが、(i) 10個を含み (ii) iam:Get・iam:List を含まず (iii) Condition を持たず (iv) Resource が * を含まない（4つの ARN との突き合わせは ac_10_4_o_boundary_reference.tftest.hcl が持つ＝2026-11-27 追記の (5)(iv) の改め）（10-4-o (5)）"
   }
 
   assert {
