@@ -7,6 +7,8 @@
 resource "aws_iam_role" "demo_data_reset" {
   name               = "${local.demo_data_reset_function_name}-role"
   assume_role_policy = local.lambda_assume_role_policy
+  # AC-7-8 ⑧ (i): boundary ポリシーの属性から組み立てる（リテラルの ARN を書かない）。
+  permissions_boundary = aws_iam_policy.permissions_boundary.arn
 }
 
 # AC-12-6: 自身のロググループへの書き込みに限定する。
@@ -87,6 +89,9 @@ resource "aws_lambda_function_event_invoke_config" "demo_data_reset" {
 # aws:SourceAccount と aws:SourceArn（既定スケジュールグループ）で呼び出し元を絞る。
 resource "aws_iam_role" "demo_data_reset_scheduler" {
   name = "${local.demo_data_reset_function_name}-scheduler-role"
+
+  # AC-7-8 ⑧ (i): boundary ポリシーの属性から組み立てる。
+  permissions_boundary = aws_iam_policy.permissions_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

@@ -5,6 +5,8 @@
 resource "aws_iam_role" "cloudfront_killswitch" {
   name               = "${local.cloudfront_killswitch_function_name}-role"
   assume_role_policy = local.lambda_assume_role_policy
+  # AC-7-8 ⑧ (i): boundary ポリシーの属性から組み立てる（リテラルの ARN を書かない）。
+  permissions_boundary = aws_iam_policy.permissions_boundary.arn
 }
 
 # AC-7-2: 当該ディストリビューションに対する取得・更新のみ。
