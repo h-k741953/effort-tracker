@@ -6,6 +6,8 @@
 resource "aws_iam_role" "bff_ssr" {
   name               = "${local.bff_ssr_function_name}-role"
   assume_role_policy = local.lambda_assume_role_policy
+  # AC-7-8 ⑧ (i): boundary ポリシーの属性から組み立てる（リテラルの ARN を書かない）。
+  permissions_boundary = aws_iam_policy.permissions_boundary.arn
 }
 
 # AC-7-1: lambda:InvokeFunctionUrl はドメイン API の当該関数のみに限定する。

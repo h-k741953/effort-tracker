@@ -5,6 +5,8 @@
 resource "aws_iam_role" "domain_api" {
   name               = "${local.domain_api_function_name}-role"
   assume_role_policy = local.lambda_assume_role_policy
+  # AC-7-8 ⑧ (i): boundary ポリシーの属性から組み立てる（リテラルの ARN を書かない）。
+  permissions_boundary = aws_iam_policy.permissions_boundary.arn
 }
 
 # AC-7-3・AC-8-3-1・AC-8-3-2: SSM の当該パラメータの取得と復号のみ。

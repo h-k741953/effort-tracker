@@ -93,11 +93,9 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         Sid    = "DeployIamScoped"
         Effect = "Allow"
         Action = [
-          "iam:CreateRole",
           "iam:GetRole",
           "iam:DeleteRole",
           "iam:UpdateAssumeRolePolicy",
-          "iam:PutRolePolicy",
           "iam:GetRolePolicy",
           "iam:DeleteRolePolicy",
           "iam:CreatePolicy",
@@ -124,8 +122,24 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         ]
       },
       {
+        # AC-7-8 ⑧ (iii): iam:CreateRole と iam:PutRolePolicy は、boundary ポリシーの
+        # ARN(構成側の属性)を iam:PermissionsBoundary に持つ文にだけ置く
+        # (StringEquals・単一値。StringLike・* を使わない)。条件を持たない文へ
+        # 戻さない(素通りになる)。iam:DeleteRolePermissionsBoundary・
+        # iam:PutRolePermissionsBoundary は Allow に置かない(付与は人間の apply)。
+        Sid      = "DeployIamRoleWriteWithBoundary"
+        Effect   = "Allow"
+        Action   = ["iam:CreateRole", "iam:PutRolePolicy"]
+        Resource = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/effort-tracker-*"]
+        Condition = {
+          StringEquals = {
+            "iam:PermissionsBoundary" = aws_iam_policy.permissions_boundary.arn
+          }
+        }
+      },
+      {
         # AC-7-8 ③: PassRole は単独の文にし、渡し先を Condition で限る。
-        # budgets.amazonaws.com が要ることは未確認(12-40)。
+        # 渡し先に budgets.amazonaws.com を含めない(AC-7-8 ⑪)。
         Sid      = "DeployPassRole"
         Effect   = "Allow"
         Action   = ["iam:PassRole"]
@@ -135,7 +149,6 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
             "iam:PassedToService" = [
               "lambda.amazonaws.com",
               "scheduler.amazonaws.com",
-              "budgets.amazonaws.com",
             ]
           }
         }
@@ -161,7 +174,37 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         Resource = [
           aws_iam_role.github_actions_deploy.arn,
           aws_iam_policy.budget_freeze_new_resources.arn,
+          aws_iam_role.budget_action_execution.arn,
+          aws_iam_policy.permissions_boundary.arn,
         ]
+      },
+      {
+        # AC-7-8 ⑨ (ii): Budgets の Deny 文。⑤の文・iam: と混ぜない。Condition を
+        # 付けず、読み取りを拒まない。Resource は2つの Budget と Budget Action の
+        # ARN の3つだけ(構成側の属性)。budgets:* の Allow は変えない。
+        Sid    = "DenyBudgetsWriteToGuardrail"
+        Effect = "Deny"
+        Action = [
+          "budgets:ModifyBudget",
+          "budgets:CreateBudgetAction",
+          "budgets:UpdateBudgetAction",
+          "budgets:DeleteBudgetAction",
+          "budgets:ExecuteBudgetAction",
+        ]
+        Resource = [
+          aws_budgets_budget.actual.arn,
+          aws_budgets_budget.forecasted.arn,
+          aws_budgets_budget_action.freeze_on_forecast.arn,
+        ]
+      },
+      {
+        # AC-7-8 ⑨ (iii): 実行ロールを渡すことの Deny 文。Action は iam:PassRole
+        # だけ、Resource は実行ロールの ARN ただ1つ。Condition を付けない。
+        # ⑪ の後も外さない。
+        Sid      = "DenyPassBudgetActionExecutionRole"
+        Effect   = "Deny"
+        Action   = ["iam:PassRole"]
+        Resource = [aws_iam_role.budget_action_execution.arn]
       },
       {
         # D-15・AC-7-8（2026-10-27 改訂・ADR 0022）: Scheduler はスケジュールを
