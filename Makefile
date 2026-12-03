@@ -304,6 +304,7 @@ test-scripts: ## .github/scripts のチェッカを fixture で検査（apps/web
 	@bash .github/scripts/test-ci-terraform-test-target.sh
 	@bash .github/scripts/test-makefile-lambda-package.sh
 	@bash .github/scripts/test-check-cognito-sensitive-vars.sh
+	@bash .github/scripts/test-opennext-config.sh "$(CURDIR)"
 
 # =============================================================================
 # .claude/hooks のロジック
