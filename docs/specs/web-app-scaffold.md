@@ -22,6 +22,7 @@ Issue #9 の仕様。**`apps/web` を最小構成で立ち上げ、`make lint-we
 | 2026-10-15 | AC-13-1-a (i)（変数・他の要素/フラグメントの子・条件式・論理式を経た形を「返す」とみなさない）は、案A の字面より一歩厳しい側の派生ではないか（PR #118 往復2 I-2） | **保つ** — 1-a (i) を緩めない。(i) は AI の派生ではなく人間の決定として扱う | AC-13-1-a (i) / 13-3-ad / 3-ae |
 | 2026-10-15 | 判定の残る抜け — クラスの static ブロック内の `return` と、`as` / `satisfies` / `!` を経て返す形の扱い（static ブロックは PR #118 往復3 I-1、`as` / `satisfies` / `!` は PR #118 往復2 I-1 の指摘） | **static ブロック: 判定を変えず、限界として 13-L8 に書く**（実ファイルでは `make lint-web` が落とす）。**`as` / `satisfies` / `!`: 1-a (i) の「返す」に当たらない形として不合格にし、期待値表に 3-aj を足す** | AC-13-1-a (i) / 13-2-b / 13-3-aj / 13-L8 |
 | 2026-10-16 | `bff-wiring.md` D 節「9-4 の検知への対処」（Issue #54）が除外すると決めた `lambda-client.test.ts` の 2-j の期待値の Signature を、除外を `.next` に限る AC-11・許可集合を固定する AC-12 とどう両立させるか | **人間の明示選択** — **案(B)**: 決定を AC-11-11 の1か所にまとめ、11-3・11-5 からは「11-11 を除く」と参照させる。形は AC-12-2-k が完全一致で固定し、限界は 12-L8 が持つ。許可集合に足すのは `generic-api-key` のルール側 allowlist の1件だけで、**それ以外の記述は今までどおり不合格**。**採らなかった案**: (A) 11-3・11-3 (e)・11-5 にそれぞれ注記する／(C) AC-11 の現行条文に合う形を探す／2-j を外す・差し替える／ソース中の `gitleaks:allow` | AC-11-11 / AC-12-2-k / 12-L8 |
+| 2026-12-02 | AC-4-6（web 向けの make ターゲットを増やさない）と、`docs/specs/bff-ssr-artifact-and-static-assets.md`（#188）が足す2つの make ターゲットの関係 | **人間の明示選択** — **AC-4-6 を改め、`build-lambda-bff-ssr` と `sync-static-assets` の2つを理由つきの例外として明記する**（要求を緩める方向の改訂を人間が承認した）。例外はこの2つに限る。`docs/rules/commands.md` の表に載せない。`verify` / `test` / `lint` の依存関係は変えない。**採らなかった案**: (a) AC-4-6 は本 Issue の検査ターゲットについての定めであり、2つは対象の外と読む旨を注記する／(c) AC-4-6 を保ち、#188 の make ターゲットを見直す | AC-4-6（決定の本文は同仕様 D-8） |
 
 ## なぜ仕様を起こすか
 
@@ -48,7 +49,7 @@ Issue #9 の本文は「この Issue は `docs/specs/` に対応する仕様を�
 - **`src/lib/lambda-client.ts`（SigV4 署名）** — 呼び出す Lambda が存在してから（ADR 0003 / 0014）
 - **エンドユーザー認証の実装**（Cognito トークンの BFF 終端・検証）— ADR 0016、認証基盤の Terraform の後
 - **画面・コンポーネントの実装** — `docs/specs/*-ui.md` は揃っているが本 Issue では着手しない
-- **OpenNext の導入・ビルド / デプロイ設定** — ADR 0013、Terraform の Issue
+- **OpenNext の導入・ビルド / デプロイ設定** — ADR 0013、`docs/specs/bff-ssr-artifact-and-static-assets.md`（#188）
 - **Claude Design / DesignSync の同期運用** — ADR 0015。本仕様が決めるのは配置先だけ（AC-1-5）
 - **`src/lib/rate-limit.ts`（Route Handler のレート制限）** — 2026-08-14 の決定（U-1 / 案1）により本 Issue から外した。**スタブ・TODO・既定値の仮置きも置かない**（AC-8-5）
 - **Route Handler（`src/app/api/**`）の実装** — 本 Issue では着手しない。着手条件はレート制限のパラメータ（U-1 の a〜e）がセットで決まっていることであり、**2026-08-14 時点では未決だった。現況（2026-09-01）: Issue #52 で人間がセットで決定し、値は `docs/specs/bff-auth-termination.md` AC-11 が持つ**（AC-9）。**本 Issue の非スコープであることは変わらない**
@@ -210,7 +211,7 @@ tester 工程の時点では **Vitest 自体が未導入**であり、テスト�
 | 4-3 | 失敗時は**黙って落ちない**。何が無いのか（`apps/web/package.json`）と、それが失敗である理由をログに出す |
 | 4-4 | **`make lint-web` / `make test-web` の出力に `SKIP` の語が現れないこと。** これが Issue の完了条件「SKIP ではなく実際に走る」の機械的な確認手段である |
 | 4-5 | **`lint-tf`（`infra/terraform`）の SKIP は据え置く（2026-08-14 の決定に含む）。** infra は本 Issue のスコープ（`apps/web` を対象とするハーネス）の外にあり、本 Issue の対象ではない。**web の扱い（4-2）を infra へ波及させない。** **据え置きの根拠は infra の実装状況ではなくスコープである** — infra 側の現況と、それに応じて SKIP を外す判断は、infra を対象とする Issue が持つ（`docs/harness/verification-loop.md`） |
-| 4-6 | **web 向けの新しい make ターゲットを増やさない。** `verify` / `test` / `lint` の依存関係を変えない（`docs/rules/commands.md` の表を増やさない＝毎回読まれるトークンを増やさない） |
+| 4-6 | **web 向けの新しい make ターゲットを増やさない。** `verify` / `test` / `lint` の依存関係を変えない（`docs/rules/commands.md` の表を増やさない＝毎回読まれるトークンを増やさない）。**例外（2026-12-02 に人間が明示選択で決定。#188。`docs/specs/bff-ssr-artifact-and-static-assets.md` D-8）**: `build-lambda-bff-ssr` と `sync-static-assets` の2つは、`apps/web` を対象とするが、本行の禁止の例外とする。理由: 前者は BFF・SSR Lambda の成果物を作るビルドの入口であり、Go の `build-lambda-*` 3本と同じ形のもの（同 D-2）、後者は人が自分の資格情報で devcontainer の外で行うデプロイの手段（同 D-5・D-12）であって、いずれも本行が念頭に置く検査のターゲット（`lint-web`・`test-web` の類）ではない。**例外はこの2つに限る** —— ほかの web 向けの make ターゲットを足すには、改めて人間の承認が要る。**2つとも `docs/rules/commands.md` の表に載せない**（本行の理由＝毎回読まれるトークンを増やさない、を保つ）。**`verify` / `test` / `lint` の依存関係を変えないことは、2つについても変わらない**（2つをそれらの依存に入れない＝同 D-9・AC-3-14・AC-4-7） |
 
 ### AC-5. CI の `web` ジョブが実際に検査していること
 
@@ -266,7 +267,7 @@ tester 工程の時点では **Vitest 自体が未導入**であり、テスト�
 | 画面・コンポーネントの実装（`src/components/` の中身） | 後続の画面 Issue。本 Issue は置き場所のみ確定（AC-1-5）。**現況: 共通コンポーネント（トークンを含むデザインシステム）の受け入れ条件は `docs/specs/design-system.md` が引き受けた。画面そのものの実装は引き続き後続の画面 Issue が持つ** | `docs/specs/work-month-screen-ui.md` ほか、ADR 0015 |
 | **`src/lib/rate-limit.ts`（レート制限）** | **最初の Route Handler を作る Issue。** U-1 を 2026-08-14 に**案1**で決定し、本 Issue から外した。**スタブも置かない**（AC-8-5）。**現況（2026-09-01）: その Issue は #52 であり、`docs/specs/bff-auth-termination.md` AC-11 が引き受けた** | U-1、`docs/rules/cost-guardrails.md`、ADR 0010 §A |
 | Route Handler（`src/app/api/**`） | **U-1 が決まってから。** 最初の Route Handler を作る Issue は、レート制限の決定（U-1 の a〜e をセットで）なしに着手できない。**この着手条件は案1の決定後も外れない**。**現況（2026-09-01）: 着手条件は Issue #52 で満たされた** —— 人間が a〜e をセットで決定し、値は `docs/specs/bff-auth-termination.md` AC-11 が持つ。**条件そのものは緩めていない**（以後 Route Handler を足す Issue も、レート制限を通す＝同 AC-11-12） | `docs/rules/cost-guardrails.md`、CLAUDE.md（ガードレールを「後で入れる」ことを許容しない） |
-| OpenNext の導入・ビルド / デプロイ設定 | Terraform の Issue | ADR 0013 |
+| OpenNext の導入・ビルド / デプロイ設定 | `docs/specs/bff-ssr-artifact-and-static-assets.md`（#188） | ADR 0013 |
 | Claude Design / DesignSync の同期運用 | 画面 Issue。**現況: デザインシステムの Issue が引き受け、受け入れ条件は `docs/specs/design-system.md` AC-9 が持つ** | ADR 0015（本仕様は配置先のみ確定。AC-1-5） |
 | ドメイン API の HTTP 呼び出し実装 | `lambda-client.ts` と同時 | `docs/specs/domain-api-http-contract.md` |
 
