@@ -1,0 +1,259 @@
+# BFF/SSR の成果物（OpenNext）と静的アセットの配置 — 仕様
+
+discussion Issue #188「BFF/SSR の成果物（OpenNext）と静的アセットを誰がどう作り載せるか」の仕様である。ADR 0013 が採用した OpenNext（AWS 向け）で、BFF・SSR Lambda に載せる成果物を作る手段と、CloudFront が S3 から配信する静的アセットを S3 へ載せる手段の受け入れ条件を定める。
+
+`docs/specs/infra-terraform.md` D-13 は、Terraform が**成果物のパスを変数で受け取るところまで**を持ち、OpenNext の導入・ビルド設定を別 Issue へ送った。本仕様はその受け皿である。**D-13 の決定（成果物のパスを変数で受ける・Terraform の中でビルドしない）は改めない。**
+
+**版の値・実測値をこの仕様へ書き写さない。** `@opennextjs/aws` と `next` の版の持ち主は `apps/web/package.json` と `apps/web/package-lock.json` であり、README の「バージョンと固定箇所」の表はそれを現況として写す側である（AC-8）。振り分けの境界のパスの持ち主は `infra/terraform` の構成である（`infra-terraform.md` AC-4-2）。本仕様は役割で参照する。
+
+- **状態**: 決定済み。D-1〜D-5 は 2026-12-02 に人間が決定した。起草で生じた論点（旧 Q-1・旧 U-1〜旧 U-6）と D-6 の細部も、2026-12-02 に人間が決定・承認した（D-6〜D-13）。2026-12-03 に、決定から派生した3点も人間が決めた（D-13 の 2026-12-03 追記・D-14・AC-2-6 を保つこと）。いずれも AskUserQuestion の明示選択であり、main セッション経由で受領した。**人間の決定を待つ論点は残っていない**
+- **日付**: 2026-12-02（仕様工程が起草した）。2026-12-03（人間の決定を反映した）
+- **決定者**: D-1〜D-14 は人間（D-6 は仕様工程の起案を人間が承認したもの）。AC で「**仕様工程の定め**」と印を付けた細部は仕様工程が定めたものであり、人間の決定ではない（覆すのに人間の承認は要らないが、仕様の改訂として扱う）
+- **前提 ADR**: 0003（Function URL の IAM 認証）／0013（AWS ネイティブホスティングと OpenNext）／0014（実行ロールで呼ぶ）／0025（Issue と docs の責務分界。正解は `docs/`）。本仕様のために ADR を起こさない（D-10）
+
+---
+
+## スコープ
+
+- `apps/web` への `@opennextjs/aws` の導入と、その版の固定（D-3）
+- OpenNext の設定 —— BFF・SSR Lambda に載せる関数の範囲、キャッシュ類の無効化（D-4）、ラッパーと変換器（D-7）
+- BFF・SSR Lambda の成果物（zip）を作る make ターゲット `build-lambda-bff-ssr`（D-2）
+- 静的アセットを S3 へ載せる make ターゲット `sync-static-assets`（D-5・D-11・D-12）
+- 上記の参照先の差し替え（`infra-terraform.md`・`web-app-scaffold.md`。D-1）と、`web-app-scaffold.md` AC-4-6 への例外の明記（D-8）
+- README の「バージョンと固定箇所」の表の同期（D-13。実装コミットと同時に行う）
+
+### 非スコープ
+
+- **Terraform の構成の変更**。成果物のパスを変数で受け取る形（`infra-terraform.md` D-13・AC-4-5）と、CloudFront の振り分け（同 AC-4-2）は既にある。本仕様は `infra/terraform` を変えない（D-7 も Terraform を変えない側を選んだ）
+- **Lambda の成果物の変化を Terraform が検知する手段**（`source_code_hash` 等）。`infra/terraform` の全 Lambda に共通する件であり、別の task Issue で扱う（D-14）
+- **デプロイの実行**（`terraform apply` と、静的アセットの同期を実際に走らせること）。人間の承認事項である（`docs/rules/responsibility.md`）
+- **デプロイの手順書の置き場所と中身**。discussion #189（未決）が持つ。本仕様は手順書の置き場所を決めない。手順書が従う順序は D-11 が持つ
+- **CI でのデプロイ**。デプロイ用のワークフローを作らない。デプロイロール（`infra-terraform.md` D-15）を広げない（D-5）
+- **`build-lambda-bff-ssr` を `make verify`・CI で走らせること**（D-9）
+- **画像最適化・revalidation・warmer の関数、ISR・タグによる再検証の基盤**（S3 のキャッシュ・DynamoDB・SQS）。配置しない（D-4）
+- **SST の導入**。ADR 0013 は「SST の導入の是非は実装時に別途判断する」とした。本仕様は SST を使わずに D-1〜D-5 を満たす
+- **`.devcontainer/` の変更**（allowlist・Dockerfile）。`sync-static-assets` は devcontainer の外で実行する（D-12）。ビルドに変更が要るとわかったら人間の決定が要る（AC-3-11）
+- **`docs/rules/` の変更**。`docs/rules/commands.md` の表に本仕様のターゲットを載せない（D-8）
+
+---
+
+## 前提（P）
+
+既に決まっていることの要旨である。本文は出典にあり、ここへ書き写さない。
+
+| # | 前提（要旨） | 出典 |
+|---|---|---|
+| P-1 | Next.js を Lambda + CloudFront + S3 の形へパッケージするアダプタは OpenNext（AWS 向け）とする | ADR 0013「アダプタは OpenNext を採る」 |
+| P-2 | BFF・SSR Lambda は Node のマネージドランタイムで動く。成果物のパスは Terraform が変数で受け取り、Terraform の中でビルドしない | `infra-terraform.md` D-13・D-16・AC-4-5・AC-4-7 |
+| P-3 | BFF・SSR Lambda のハンドラの指定と、成果物を受け取る変数は `infra/terraform` の構成が持つ。本仕様が作る zip は、その指定で起動できる形でなければならない（AC-3-5） | `infra/terraform` の BFF・SSR Lambda の定義（`infra-terraform.md` AC-4-5） |
+| P-4 | CloudFront は、静的アセットを S3 オリジンへ、それ以外（SSR・Route Handler）を BFF・SSR Lambda の Function URL へ振り分ける。振り分けの境界のパスは構成側が持つ。BFF・SSR Lambda の Function URL は IAM 認証で、CloudFront から OAC の SigV4 署名で呼ばれる。Function URL は呼び出しモードを指定していない（既定のバッファリング） | `infra-terraform.md` AC-4-2・AC-4-3、`infra/terraform` の BFF・SSR Lambda の Function URL の定義 |
+| P-5 | 静的アセット用のバケットは CloudFront の OAC からだけ読める。バケット名は構成が自動の接尾辞で作り、実値を `docs/` に書かない | `infra-terraform.md` AC-4-1・AC-2-5・`docs/rules/security.md` |
+| P-6 | GitHub OIDC のデプロイロールの権限は限定列挙である。広げるのは人間の承認事項である | `infra-terraform.md` D-15・AC-7-8 |
+| P-7 | Lambda の成果物は `lambda-artifacts/` の下に置き、コミットしない。Go の3本の成果物は Makefile の `build-lambda-*` ターゲットが作る（クロスコンパイル → 古い zip を消す → `python3 -m zipfile -c` で zip を作る）。Go の3本は、`make test-scripts`（`make test` の経路）の fixture `test-makefile-lambda-package.sh` が実際に呼んで zip の中身を検査している。zip CLI は devcontainer に無い | `Makefile` の「Lambda 成果物のビルド + zip 化」節と `test-scripts` ターゲット・`.gitignore`・`infra-terraform.md` AC-9-3〜9-5・AC-9-9 |
+| P-8 | `apps/web` の依存は `package.json` と `package-lock.json` が確定させる。`package-lock.json` はコミットし、CI は `npm ci` を使う | `web-app-scaffold.md` AC-2-3 |
+| P-9 | `make lint-web` / `make test-web` は、clone 直後に `npm ci` を行っただけの状態から、`next build` を先に走らせずに成功する | `web-app-scaffold.md` AC-6-1 |
+| P-10 | gitleaks の除外は `apps/web/.next/` に限り、許可値は人間の決定で1つに固定されている。除外を黙って足さず、停止して人間へ上げる | `web-app-scaffold.md` AC-8-3・AC-11・AC-12 |
+| P-11 | devcontainer 内で npm の取得が成立するかは、`web-app-scaffold.md` の時点で未実測とされた。成立しない場合に allowlist や Dockerfile を変えて解決しない | `web-app-scaffold.md` P-3 |
+| P-12 | `make verify` は AWS の認証情報なしで完走する。`plan` / `apply` を CI の通常経路に入れない | `infra-terraform.md` AC-1-5・`docs/rules/commands.md` |
+| P-13 | devcontainer には `aws` CLI が入っておらず、`init-firewall.sh` の allowlist に AWS のエンドポイントは無い | `.devcontainer/Dockerfile`・`.devcontainer/init-firewall.sh` |
+
+---
+
+## 決定（D）
+
+| # | 主題 | 決定 | 決定者 |
+|---|---|---|---|
+| D-1 | 仕様の置き場所 | **`docs/specs/` に本仕様を新しく起こす。** `infra-terraform.md` の非スコープ（OpenNext の導入… 別 Issue が持つ）と参考文献、`web-app-scaffold.md` の非スコープと AC-9 の表（「Terraform の Issue」）を、本仕様を指すよう参照先を差し替える。**`infra-terraform.md` D-13 の決定内容は改めない** | **人間**（2026-12-02） |
+| D-2 | ビルドの入口 | **`make build-lambda-bff-ssr` を足す。** 既存の Go 用の `build-lambda-*` 3本と同じ形にする | **人間**（2026-12-02） |
+| D-3 | OpenNext の版 | **`@opennextjs/aws` を `apps/web` の devDependency とし、版を厳密に固定する（範囲指定子を使わない）。`package-lock.json` で確定させる。** 版の値の持ち主は `package.json` / `package-lock.json` であり、本仕様に版の値を書き写さない | **人間**（2026-12-02） |
+| D-4 | Lambda の構成 | **サーバー関数だけを1本の BFF・SSR Lambda に載せる。** incrementalCache・tagCache・queue は dummy（またはそれに相当する無効化）にする。**画像最適化・revalidation・warmer などの関数は配置しない。** 静的生成されるページ（例: ヘルプ）がこの構成で描画されるかは確かめていない（OpenNext の設定検査は、インクリメンタルキャッシュを無効にすると「ISR and SSG will not work」と警告する）。したがって、**実装工程の最初にビルドして静的生成ページが描画されることを確かめ、描画されなければ実装を進めず人間へ上げる**（AC-2-6。2026-12-03 に人間が、この確認を落とさないことを改めて確かめた） | **人間**（2026-12-02。確認を保つことは 2026-12-03） |
+| D-5 | 静的アセットの配置 | **人が make ターゲットで `aws s3 sync` を実行する**（人が自分の資格情報で行う。`terraform apply` と同じ手）。**CI 化しない。デプロイロール（`infra-terraform.md` D-15）を広げない。CloudFront のキャッシュの無効化はしない**（S3 へ振り分けるのは `/_next/static/*` だけで、名前にハッシュが付くため）。**手順書の置き場所は #189（discussion、未決）が決める**。本仕様では決めない | **人間**（2026-12-02） |
+| D-6 | 成果物の置き場所と make ターゲットの細部 | zip を `lambda-artifacts/bff-ssr/server-function.zip` に出す（AC-3-3）。静的アセットを載せるターゲットの名前を `sync-static-assets` とし、バケット名を make の変数 `STATIC_ASSETS_BUCKET` で受ける（AC-4-1・AC-4-2）。`build-lambda-bff-ssr` は `npm ci` / `npm install` を走らせない（AC-3-4） | 仕様工程が起案し、**人間**が 2026-12-02 に承認 |
+| D-7 | ラッパーと変換器（旧 Q-1 = (b)） | **既定と同じ組み合わせ —— ラッパー `aws-lambda`（ストリーミングしない）と変換器 `aws-apigw-v2` —— を OpenNext の設定に明示する**（AC-2-4）。**Terraform は変えない** —— BFF・SSR Lambda の Function URL は呼び出しモードを指定しておらず（P-4）、バッファする既定と合う。帰結として、`@opennextjs/aws` の版を上げて既定が変わっても、組み合わせは設定の差分なしには変わらない。退けた選択肢: (a) 既定に任せ、設定に書かない（版を上げたときに、設定の差分なしに挙動が変わりうる）／(c) ストリーミングのラッパーにし、Function URL の呼び出しモードをストリーミングにする（`infra/terraform` の変更を伴い、CloudFront の OAC・timeout＝`infra-terraform.md` AC-4-10 との組み合わせを確かめる必要がある） | **人間**（2026-12-02） |
+| D-8 | `web-app-scaffold.md` AC-4-6 との関係（旧 U-1 = (b)） | **`web-app-scaffold.md` AC-4-6 を改め、`build-lambda-bff-ssr` と `sync-static-assets` の2つを、理由つきの例外として明記する**（AC-5-4）。要求を緩める方向の改訂であり、人間が承認した。**例外はこの2つに限る。** **`docs/rules/commands.md` の表には載せない**（AC-4-6 が表を増やさないとした理由＝毎回読まれるトークンを増やさない、を保つ）。**`verify`・`test`・`lint` の依存関係も変えない**（D-9）。退けた選択肢: (a) AC-4-6 は #9 の検査ターゲットについての定めであり、成果物のビルドとデプロイのターゲットは対象の外と読む旨を注記する／(c) AC-4-6 を保ち、D-2・D-5 の make ターゲットを見直す | **人間**（2026-12-02） |
+| D-9 | `make verify`・CI との関係（旧 U-2 = (a)） | **`build-lambda-bff-ssr` を `make verify`・CI に入れない。** `verify`・`test`・`lint` の依存に入れず、ビルドを実際に走らせる fixture も、Makefile のレシピの形を読む fixture も、`make test` の経路と CI に置かない。AC-3 の検査は、実装工程と、デプロイの前に人が `make build-lambda-bff-ssr` を走らせて確かめるに留める（AC-3-14）。**帰結として、CI はビルドの破損に気づけない**（AC-7-6）。`build-lambda-bff-ssr` を `verify`・`test`・`lint` の依存に入れない点は Go の `build-lambda-*` 3本と同じである。ただし、Go の3本は `make test-scripts` の fixture が実際に呼んで中身を検査している（P-7）のに対し、本ターゲットはそうした検査を `make test` の経路に持たない点で異なる。退けた選択肢: (b) Makefile のレシピの形だけを読む軽い fixture を `make test-scripts` に入れ、ビルドそのものは走らせない／(c) ビルドを実際に走らせる fixture を `make test` の経路に入れる（CI の時間が延びる） | **人間**（2026-12-02） |
+| D-10 | ADR を起こすか（旧 U-3 = (a)） | **ADR を起こさない。** D-4（サーバー関数だけを載せ、キャッシュ類を無効にする）と D-5（静的アセットを人が手で載せ、CI 化しない）は、ADR 0013 が OpenNext を採ると決めたことの内側の構成の決定であり、本仕様の D が持つ（`infra-terraform.md` の D 表と同じ扱い）。**D-4 の帰結として ISR・SSG が使えない制約を限界に明記する**（AC-7-7）。退けた選択肢: (b) ADR を起こし、D-4・D-5 とその代替案を記録する | **人間**（2026-12-02） |
+| D-11 | 静的アセットを載せる細部（旧 U-4） | ①**古いオブジェクトを消さない** —— `aws s3 sync` に `--delete` を付けない。前の版のページを開いたままのブラウザが古いアセットを取得できる。帰結として、オブジェクトは版を重ねるたびに増え続ける（AC-7-9）。退けた選択肢: 消す（バケットが最新の版だけになる。デプロイの直後に古いページから要求されたアセットが見つからなくなる）。②**`terraform apply`（BFF・SSR Lambda の更新）より先に、静的アセットを載せる** —— 新しいページが参照するアセットが先にある。手順書（#189）はこの順序に従う。退けた選択肢: 後に載せる／決めずに #189 に委ねる。③**`Cache-Control` を付けない** —— ブラウザのキャッシュは既定の扱いとする。退けた選択肢: ハッシュ付きの名前であることを前提に、長い期間の不変のキャッシュを指示する | **人間**（2026-12-02） |
+| D-12 | 静的アセットを載せる実行環境（旧 U-5 = (a)） | **`sync-static-assets` は、`terraform apply` と同じく、人が devcontainer の外（自分の環境）で実行する。** `.devcontainer/Dockerfile` と `init-firewall.sh` を変えない（P-13）。ターゲットは `aws` CLI が無いとき、そのことをログに出して非 0 で終わる（AC-4-10）。手順書は #189 が持つ。退けた選択肢: (b) devcontainer に `aws` CLI を入れ、allowlist に AWS のエンドポイントを足す | **人間**（2026-12-02） |
+| D-13 | README の「バージョンと固定箇所」の表（旧 U-6 = (a)） | **README の表に `@opennextjs/aws` の行を足す。依存を入れる実装コミットで同時に行う**（`web-app-scaffold.md` AC-7 と同じく、構成が変わっていない時点で docs を書き換えると docs が虚偽になるため）。固定箇所は `apps/web/package.json` / `apps/web/package-lock.json` とする（AC-8）。退けた選択肢: (b) 足さない。**2026-12-03 追記 — 人間の決定**: README の Next.js の行の版が、`apps/web/package.json` の現況と食い違っている。これは事実の記述の食い違いであり、現況へ改める対象である（`docs/rules/development-process.md`）。**`@opennextjs/aws` の行を足す同じ実装コミットで、Next.js の行も現況へ改める**（AC-8-3）。`docs:` コミットでは README を編集しない | **人間**（2026-12-02。Next.js の行は 2026-12-03） |
+| D-14 | 成果物の変化を Terraform が検知する手段（2026-12-03） | `infra/terraform` の全 Lambda が、成果物の変化を検知する手段（`source_code_hash` 等）を持たない件は、**本仕様（#188）の範囲に含めず、別の task Issue で扱う**（起票は main セッションが行う）。本仕様は限界として参照するに留める（AC-7-3） | **人間**（2026-12-03） |
+
+### D-4 で使えなくなるもの
+
+D-4 は、`apps/web` が次の機能に頼っていないことを前提にする。次の機能を使う変更を `apps/web` に入れるときは、D-4 の見直しが要る。見直しは人間の承認事項である（AC-2-5）。限界としての記述は AC-7-7 が持つ。
+
+- `next/image` の画像最適化（画像最適化の関数を配置しないため）
+- ISR、`revalidate` による再検証、タグ・パスを指定したオンデマンドの再検証（incrementalCache・tagCache・queue と revalidation の関数を無効にするため）
+
+### 全体の流れ（参考）
+
+```mermaid
+flowchart LR
+  subgraph build["make build-lambda-bff-ssr（AC-3）"]
+    A["OpenNext のビルド<br/>（apps/web。next build を含む）"] --> B["サーバー関数の出力"]
+    A --> C["静的アセットの出力"]
+    B --> D["lambda-artifacts/bff-ssr/server-function.zip"]
+  end
+  C -->|"① make sync-static-assets（人・devcontainer の外。AC-4）"| G["静的アセット用 S3"]
+  D -->|"② 変数でパスを渡す（infra-terraform.md D-13）"| E["terraform apply（人）"]
+  E --> F["BFF・SSR Lambda"]
+  H["CloudFront"] -->|"/_next/static/*"| G
+  H -->|"それ以外"| F
+```
+
+①→② の順序は D-11 ②が持つ。順序は機械検査しない（AC-7-8）。
+
+---
+
+## 受け入れ条件（AC）
+
+| AC | 主題 | 主に効く工程 |
+|---|---|---|
+| AC-1 | `@opennextjs/aws` の導入と版の固定（D-3） | tester・implementer |
+| AC-2 | OpenNext の設定と、静的生成ページの確認（D-4・D-7） | implementer・reviewer |
+| AC-3 | `make build-lambda-bff-ssr`（D-2・D-6・D-9） | tester・implementer |
+| AC-4 | 静的アセットを S3 へ載せる make ターゲット（D-5・D-6・D-11・D-12） | tester・implementer・reviewer |
+| AC-5 | 参照先の差し替えと AC-4-6 の例外（D-1・D-8） | reviewer |
+| AC-6 | 作ってはならないもの | reviewer |
+| AC-7 | 機械検査の範囲と限界 | tester・reviewer |
+| AC-8 | README の同期（D-13） | implementer・reviewer |
+
+### AC-1. `@opennextjs/aws` の導入と版の固定（D-3）
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 1-1 | 置き場所 | `apps/web/package.json` の **`devDependencies`** に `@opennextjs/aws` がある。`dependencies` には無い |
+| 1-2 | 版の指定の形 | `devDependencies` の `@opennextjs/aws` の値は、**厳密な版**（`メジャー.マイナー.パッチ` の3つの数、またはそれにプレリリースの接尾辞が付いた形）である。`^`・`~`・`>`・`<`・`=` で始まる指定、`*`・`x` を含む指定、空白や `||` で範囲を表す指定、`latest` などのタグ、URL・パスの指定は不合格とする |
+| 1-3 | lock での確定 | `apps/web/package-lock.json` に `@opennextjs/aws` が記録され、その版は 1-2 の値と一致する。lock は `npm install` で生成し、手で編集しない |
+| 1-4 | peer の依存を満たすこと | 生成物の無い作業ツリーで `cd apps/web && npm ci` が、`--legacy-peer-deps`・`--force` を付けずに成功する。`next` の版が `@opennextjs/aws` の peerDependencies を満たさないときは、これらのフラグや `overrides` で通さず、停止して人間へ上げる |
+| 1-5 | 版の値を書き写さない | 版の値を本仕様・Makefile・`docs/` に書かない（README の表は現況を写す側であり、AC-8 が持つ）。版を上げるときは `package.json` と `package-lock.json` を同じコミットで直し、README の表も同じコミットで現況へ改める（AC-8-4） |
+| 1-6 | 直接依存を増やさない | 本仕様のために `apps/web/package.json` へ足す直接依存は `@opennextjs/aws` の1つだけとする。ほかの直接依存を足す必要が生じたら、停止して人間へ上げる（`web-app-scaffold.md` AC-8-4 の趣旨） |
+| 1-7 | 既存のハーネスを壊さないこと | 1-1〜1-3 を入れた後も、clone 直後に `npm ci` を行っただけの状態から `make lint-web` と `make test-web` が成功する。`build-lambda-bff-ssr` を先に走らせる必要があってはならない（P-9） |
+
+### AC-2. OpenNext の設定と、静的生成ページの確認（D-4・D-7）
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 2-1 | 設定の置き場所 | OpenNext の設定ファイルを `apps/web` の直下に置く（ファイル名は OpenNext の規約に従う）。リポジトリの直下に置かない（`web-app-scaffold.md` AC-1-1 の趣旨） |
+| 2-2 | キャッシュ類の無効化 | 既定の関数（サーバー関数）の設定で、**incrementalCache・tagCache・queue の3つをいずれも dummy にする**。OpenNext が dummy を提供しないものがあれば、それに相当する無効化を使う。その場合は使った手段と理由を本仕様の D に追記する（`docs:` コミット）。3つのどれかを既定（S3・DynamoDB・SQS を使う実装）のまま残さない |
+| 2-3 | 外部の基盤に頼らないこと | BFF・SSR Lambda が、キャッシュ・タグ・キューのための S3 バケット・DynamoDB テーブル・SQS キューを要さない。帰結として、BFF・SSR Lambda の実行ロールの権限と環境変数を、本仕様のために足さない（`infra/terraform` を変えない。非スコープ） |
+| 2-4 | ラッパーと変換器（D-7） | 既定の関数（サーバー関数）の設定の上書き（override）に、**ラッパー `aws-lambda` と変換器 `aws-apigw-v2` を、いずれも明示的に書く**。どちらかを省略して既定に任せる形は不合格とする（既定と同じ値であっても書く。D-7 の趣旨は、版を上げても組み合わせが設定の差分なしに変わらないことである）。ストリーミングのラッパー（`aws-lambda-streaming` 等）を使わない。`infra/terraform` の Function URL の呼び出しモードを変えない |
+| 2-5 | D-4 の前提を崩さないこと | 「D-4 で使えなくなるもの」に挙げた機能を `apps/web` に入れる変更は、D-4 の見直しを伴う。見直しは人間の承認事項であり、実装工程が関数やキャッシュを足して通さない |
+| 2-6 | 静的生成ページの確認（D-4 の人間の決定。2026-12-03 に保つことを再確認） | **実装工程の最初に**（AC-1・2-1〜2-4 を入れた直後、AC-3 の残りと AC-4 に着手する前に）、`build-lambda-bff-ssr` に相当するビルドを行い、次を確かめる。① `next build` の出力が静的生成と示すルートを、すべて対象にする（少なくともヘルプを含む）。② それぞれについて、zip に入るサーバー関数のハンドラを、BFF・SSR Lambda が受け取るのと同じ形のイベント（Function URL の要求の形。D-7 の変換器 `aws-apigw-v2` が受け取る、API Gateway v2 のペイロードの形）でローカルに呼び、**状態コード 200** と、**そのページに固有の文言を含む HTML** が返ることを確かめる。③ 呼ぶ手段は実装工程が選ぶ。新しい依存を足さない（1-6）。④ **1つでも描画されなければ、実装を進めず、停止して人間へ上げる。** ページを動的な描画へ切り替える、キャッシュを有効にする、などの回避で通さない。⑤ 確かめた結果（対象のルートと合否）は実装 PR に残し、本仕様に書き写さない（実測を仕様の条文に埋め込まない）。⑥ **この確認を省いて、または後回しにして AC-3 の残りと AC-4 に進まない**。2026-12-03 時点で、この構成で静的生成ページが描画されるかは確かめられていない |
+
+### AC-3. `make build-lambda-bff-ssr`（D-2・D-6・D-9）
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 3-1 | ターゲットの存在と説明 | `Makefile` に `.PHONY` のターゲット `build-lambda-bff-ssr` があり、`## ` の説明を持つ。`make help` の出力にこの名前と説明が出る |
+| 3-2 | 引数なしで実行できること | `make build-lambda-bff-ssr` を引数なしで実行できる（`infra-terraform.md` AC-9-5 と同型） |
+| 3-3 | 既存の3本と同じ形（D-2） | ① 最初に `==> build-lambda-bff-ssr` を出す。② 成果物のディレクトリを `$(LAMBDA_ARTIFACT_DIR)` の下に `bff-ssr` として作り、zip を `$(LAMBDA_ARTIFACT_DIR)/bff-ssr/server-function.zip` に出す（D-6）。パスは既存の3本と同じく Makefile の変数で持つ。③ zip を作る前に古い zip を消す。④ zip は `python3 -m zipfile -c` で作る（zip CLI を前提にしない＝P-7）。⑤ 最後に `  -> ` に続けて zip のパスを出す。⑥ Makefile の「Lambda 成果物のビルド + zip 化」節に置き、節の冒頭のコメントが本仕様を参照する |
+| 3-4 | 依存の取得をしない | ターゲットは `npm ci`・`npm install`・`npm update` を実行しない（`package-lock.json` を書き換えない。D-6）。`apps/web/node_modules` が無いときは、何が無く、先に `npm ci` が要ることをログに出して非 0 で終わる。黙って成功しない |
+| 3-5 | zip の中身 — 起動できる形 | zip は、OpenNext が出力する**サーバー関数のディレクトリの中身**を、ディレクトリの接頭辞を付けずに直下へ置いたものである。zip の直下に、BFF・SSR Lambda のハンドラの指定（P-3）が指すモジュールがあり、そのモジュールが指定の名前の関数を公開する。検査は zip のエントリの一覧を読み、直下にそのモジュールがあること、エントリの名前がビルドの出力先のディレクトリ名で始まらないことを見る |
+| 3-6 | zip の中身 — サーバー関数だけ（D-4） | zip に入るのはサーバー関数の出力だけである。OpenNext が出力するほかの関数（画像最適化・revalidation・warmer など）、静的アセット、キャッシュの出力を含めない。検査は、zip のエントリの集合が、サーバー関数のディレクトリの下のファイルの集合と一致することを見る |
+| 3-7 | 静的アセットの出力 | 同じ1回の実行で、OpenNext が静的アセットを出力する。AC-4 はこの出力を読む。zip と静的アセットは**同じ1回のビルド**から出たものでなければならない（ビルドを分けると、ページが参照するハッシュ付きの名前と S3 の中身が食い違う） |
+| 3-8 | コミットしないこと | `lambda-artifacts/` の下の生成物と、OpenNext のビルドの出力先は、いずれも `.gitignore` で無視される。検査は `git check-ignore` で実測する（パターンの文字列の一致で見ない） |
+| 3-9 | Terraform との受け渡し | zip のパスを `infra/terraform` の BFF・SSR Lambda の成果物の変数に与えて使う（`infra-terraform.md` D-13）。Terraform の中でビルドしない（同 AC-4-5）。本仕様のために `infra/terraform` を変えない |
+| 3-10 | 大きさ | zip は、Terraform が成果物を直接アップロードする経路の Lambda の上限（AWS のクォータ）に収まる。収まらないときは、停止して人間へ上げる。S3 を経由したアップロードへ切り替える、依存を手で削る、などで通さない（Terraform の変更と依存の判断を伴うため） |
+| 3-11 | devcontainer で走ること | ターゲットは devcontainer の中で成功する。ビルドが devcontainer の allowlist に無い宛先への通信を要して失敗するときは、allowlist や `.devcontainer/Dockerfile` を変えて解決せず、停止して人間へ上げる（P-11） |
+| 3-12 | ビルド後の検査の結果を変えないこと | `make build-lambda-bff-ssr` を実行した後の作業ツリーでも、`make lint-web`・`make test-web`・`make scan-secrets` の合否が実行前と変わらない。① lint と型検査がビルドの出力を検査の対象に取るときは、除外を足してよい。ただし除外はビルドの出力先のディレクトリに限り、ソースを除外の範囲に含めない。② **`make scan-secrets` が落ちるときは、`.gitleaks.toml` を変えず、停止して人間へ上げる**（P-10。許可値は人間の決定で固定されている） |
+| 3-13 | 既存の fixture を壊さないこと | `make test-scripts` が引き続き成功する（Go の `build-lambda-*` を Makefile の内容から検出する fixture が、新しいターゲットを Go のターゲットとして拾わない） |
+| 3-14 | `make verify`・CI に入れないこと（D-9） | ① `build-lambda-bff-ssr` を `verify`・`test`・`lint` とその下のどのターゲットの依存にも入れない。`verify`・`test`・`lint` の前提ターゲットの並びは、本仕様の実装の前後で変わらない（`make -n` 等で読む）。② `.github/workflows/` のどのワークフローも `build-lambda-bff-ssr` を呼ばない。③ AC-3 を検査するスクリプトを書くときは、単体で実行するもの（例: `bash .github/scripts/<名前>.sh`）とし、Makefile のどのターゲットからも、`.github/workflows/` のどのワークフローからも呼ばない（**仕様工程の定め**。D-9 が退けた (b)・(c) の形にしないため）。tester はそのスクリプトを直接実行して Red を確かめ、implementer とデプロイの前の人は同じスクリプトで Green を確かめる。④ 上の①〜③の帰結は AC-7-6 が持つ |
+
+### AC-4. 静的アセットを S3 へ載せる make ターゲット（D-5・D-6・D-11・D-12）
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 4-1 | ターゲットの存在と説明 | `Makefile` に `.PHONY` のターゲット `sync-static-assets` があり、`## ` の説明を持つ。説明は、人が自分の資格情報で、devcontainer の外で実行するものであることを示す（D-6・D-12） |
+| 4-2 | バケット名の受け取り | バケット名を make の変数 `STATIC_ASSETS_BUCKET` で受ける（D-6）。空のとき・与えられないときは、`aws` を呼ぶ前に、何が足りないかをログに出して非 0 で終わる。バケット名の実値を Makefile・`docs/`・コミットに書かない（P-5） |
+| 4-3 | 載せる対象とキー | AC-3-7 の静的アセットの出力のうち、CloudFront が S3 へ振り分けるパスの下に当たるものだけを載せる。S3 のオブジェクトのキーは、ブラウザが要求するパスから先頭の `/` を除いたものに一致させる（振り分けのパスの持ち主は構成側＝P-4）。静的アセットの出力が無いときは、先に `build-lambda-bff-ssr` が要ることをログに出して非 0 で終わる。ビルドを暗黙に走らせない |
+| 4-4 | 手段 | 載せる手段は `aws s3 sync` とする（D-5）。`aws cloudfront create-invalidation` を呼ばない（D-5） |
+| 4-5 | 資格情報 | ターゲットは資格情報を持たない。アクセスキー・プロファイル名・ロールの ARN を Makefile に書かず、既定値も置かない。実行する人の環境の資格情報で呼ばれる（`docs/rules/security.md`） |
+| 4-6 | CI に入れないこと（D-5） | `.github/workflows/` のどのワークフローも、`sync-static-assets` と `aws s3` を呼ばない。デプロイロールの権限（`infra-terraform.md` D-15・AC-7-8）に、`s3:PutObject` など S3 のオブジェクトの書き込みと `cloudfront:CreateInvalidation` を足さない |
+| 4-7 | `make verify` に入れないこと | `sync-static-assets` を `verify`・`test`・`lint` とその下のどのターゲットの依存にも入れない（P-12。AWS を呼ぶため）。AC-4 を検査するスクリプトの扱いは AC-3-14 ③と同じとする（**仕様工程の定め**） |
+| 4-8 | 消さないこと・キャッシュの指示を付けないこと（D-11 ①③） | レシピの `aws s3 sync` に **`--delete` を付けない**。**`--cache-control` を付けない**（`Cache-Control` を指示しない）。検査はレシピの字面を読む |
+| 4-9 | 順序と手順書（D-11 ②・D-5） | 静的アセットを `terraform apply` より先に載せる順序は D-11 ②が持つ。ターゲットは `terraform` を呼ばず、Terraform を呼ぶどのターゲットも `sync-static-assets` を呼ばない（順序を make で結び付けない）。手順書の置き場所と中身は #189 が持ち（D-5）、その手順書は D-11 ②の順序に従う。本仕様は手順書を持たない |
+| 4-10 | `aws` CLI が無いとき（D-12） | 実行環境に `aws` コマンドが無いときは、`aws` CLI が要ること・このターゲットは devcontainer の外で人が実行するものであることをログに出して非 0 で終わる。黙って成功しない。`.devcontainer/` を変えて `aws` CLI を入れない（D-12） |
+| 4-11 | 前提の検査の順序（**仕様工程の定め**） | 前提の検査は、4-2（`STATIC_ASSETS_BUCKET`）→ 4-3（静的アセットの出力）→ 4-10（`aws` コマンド）の順に行い、最初に満たされなかったものだけをログに出して非 0 で終わる。いずれの検査も、`aws` を呼ぶ前に行う。帰結として、devcontainer の中（`aws` が無い）でも 4-2・4-3 の失敗は検査できる |
+
+### AC-5. 参照先の差し替えと AC-4-6 の例外（D-1・D-8）
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 5-1 | `infra-terraform.md` | 非スコープの「OpenNext の導入・ビルド / デプロイ設定」の行と、参考文献の `web-app-scaffold.md` の行が、本仕様を指す |
+| 5-2 | `web-app-scaffold.md` | 非スコープの「OpenNext の導入・ビルド / デプロイ設定」の行と、AC-9 の表の同じ行が、「Terraform の Issue」ではなく本仕様を指す |
+| 5-3 | D-13 を改めないこと | `infra-terraform.md` D-13 の行の字面を変えない |
+| 5-4 | `web-app-scaffold.md` AC-4-6 の例外（D-8） | `web-app-scaffold.md` AC-4-6 に、`build-lambda-bff-ssr` と `sync-static-assets` の2つが例外であること、その理由、例外がこの2つに限ること、`docs/rules/commands.md` の表に載せないこと、`verify`・`test`・`lint` の依存関係を変えないことが書かれ、本仕様を参照する。同仕様の「人間が確定した決定」の表に、2026-12-02 の決定の行がある。**AC-4-6 の元の要求（ほかの web 向けの make ターゲットを増やさない）は緩めない** |
+| 5-5 | `docs/rules/` を変えないこと | `docs/rules/commands.md` を含め、`docs/rules/` を本仕様のために変えない |
+
+### AC-6. 作ってはならないもの
+
+| # | 内容 |
+|---|---|
+| 6-1 | デプロイ用の GitHub Actions のワークフロー（D-5） |
+| 6-2 | デプロイロールの権限の追加（D-5・`infra-terraform.md` D-15） |
+| 6-3 | CloudFront のキャッシュの無効化を行う手段（D-5） |
+| 6-4 | 画像最適化・revalidation・warmer の Lambda と、キャッシュ・タグ・キューのための S3 バケット・DynamoDB テーブル・SQS キュー（D-4） |
+| 6-5 | Terraform の中でのビルド（`null_resource`・`local-exec`・`archive_file`。`infra-terraform.md` AC-4-5） |
+| 6-6 | SST の導入 |
+| 6-7 | `.devcontainer/` と `.gitleaks.toml` の変更（AC-3-11・AC-3-12・D-12） |
+| 6-8 | 本仕様のための ADR（D-10） |
+| 6-9 | `build-lambda-bff-ssr`・`sync-static-assets` を `make verify`・CI から呼ぶ経路（D-9・D-5） |
+
+### AC-7. 機械検査の範囲と限界
+
+| # | 内容 |
+|---|---|
+| 7-1 | **zip が Lambda の上で、CloudFront の OAC の署名つきの要求を受けて動くことは、デプロイするまで確かめられない。** AC-2-6 のローカルの呼び出しは、イベントの形を模したものであり、実際の Function URL・CloudFront を経た要求と同じとは限らない |
+| 7-2 | **`sync-static-assets` が正しいバケット・正しいキーへ載せたことは、機械検査しない**（AWS を要するため。P-12）。検査できるのは、Makefile のレシピの形と、前提が欠けたときに失敗すること（AC-4-2・4-3・4-10・4-11）までである |
+| 7-3 | **zip を差し替えたときに `terraform apply` が関数のコードを更新するかは、本仕様の外にある。** `infra/terraform` の全 Lambda は、成果物の変化を検知する手段（`source_code_hash` 等）を持たない。この件は別の task Issue で扱う（D-14）。本仕様は Terraform を変えない |
+| 7-4 | **`apps/web/public/` に置いたファイルは配信されない。** CloudFront が S3 へ振り分けるのは静的アセットのパスの下だけであり（P-4）、D-4 の構成のサーバー関数が `public/` のファイルを返すかは確かめていない。`public/` にファイルを置く変更は、振り分けか D-4 の見直しを伴う |
+| 7-5 | **版の厳密な固定（AC-1-2）は、検査を書けば機械検査できるが、版の値が妥当かは検査しない。** `package-lock.json` を更新したときに依存が何に入れ替わったかを意味的に評価しない（`web-app-scaffold.md` AC-10-3 と同型） |
+| 7-6 | **CI はビルドの破損に気づけない**（D-9）。`build-lambda-bff-ssr` も、AC-3 を検査するスクリプトも、`make verify`・CI から呼ばれない（AC-3-14）。`apps/web` の変更や `@opennextjs/aws`・`next` の版の更新で OpenNext のビルドや zip の形が壊れても、`make verify` と CI は緑のままである。壊れたことに気づくのは、人が `make build-lambda-bff-ssr` と検査のスクリプトを走らせたとき（実装工程・デプロイの前）である。Go の `build-lambda-*` 3本は `make test-scripts` の fixture が実際に呼んでおり（P-7）、この限界は本ターゲットに固有である |
+| 7-7 | **ISR と、`revalidate`・タグ・パスによる再検証は使えない。静的生成（SSG）のページが描画されることは、AC-2-6 の確認までは確かめられていない**（D-4・D-10）。D-4 はインクリメンタルキャッシュ・タグキャッシュ・キューを無効にし、revalidation の関数を配置しない。OpenNext の設定検査はこの構成に「ISR and SSG will not work」と警告する。AC-2-6 は静的生成と示されたルートが描画されることを実装工程の最初に1回確かめるが、`make verify`・CI はそれを繰り返さない（7-6）ため、後の変更で静的生成のページが描画されなくなっても機械検査では気づけない。これらの機能を使う変更は D-4 の見直しを伴う（AC-2-5） |
+| 7-8 | **静的アセットを `terraform apply` より先に載せる順序（D-11 ②）は機械検査しない。** make のターゲットは順序を結び付けず（AC-4-9）、担保は手順書（#189）と、それに従う人の手に留まる。順序を誤ると、デプロイの直後に新しいページが参照するアセットが S3 に無い時間が生じうる |
+| 7-9 | **S3 のオブジェクトは版を重ねるたびに増え続ける**（D-11 ①。`--delete` を付けないため）。古いオブジェクトを消す手段を本仕様は持たない |
+
+### AC-8. README の同期（D-13）
+
+**構成が変わっていない時点で README を書き換えると README が虚偽になる**（`web-app-scaffold.md` AC-7 と同じ扱い）。本仕様の `docs:` コミットでは README を編集しない。
+
+| # | 条件 | 期待 |
+|---|---|---|
+| 8-1 | 同期の時期 | 8-2・8-3 の変更は、`apps/web/package.json` に `@opennextjs/aws` を足す**実装コミットと同じコミット**で行う。それより前のコミット（`docs:`・`test:`）で README の表を変えない |
+| 8-2 | `@opennextjs/aws` の行 | README の「バージョンと固定箇所」の表に `@opennextjs/aws` の行が1つある。バージョンの列は、同じコミットの `apps/web/package.json` の `devDependencies` の `@opennextjs/aws` の値と一致する。固定箇所の列は `apps/web/package.json` / `apps/web/package-lock.json` である（既存の Next.js の行と同じ形） |
+| 8-3 | Next.js の行（D-13 の 2026-12-03 追記） | 同じコミットで、README の表の Next.js の行のバージョンの列を、そのコミットの `apps/web/package.json` の `next` の指定（範囲指定であれば `package-lock.json` が確定させた実体を併記する。既存の TypeScript の行と同じ形）に一致させる。固定箇所の列は変えない |
+| 8-4 | 以後の同期 | `@opennextjs/aws` または `next` の版を上げるコミットは、README の表の該当行を同じコミットで現況へ改める（AC-1-5） |
+| 8-5 | 版の値を本仕様へ写さない | 8-2・8-3 の版の値を本仕様と `docs/` に書かない。突き合わせの正は `package.json` / `package-lock.json` である |
+
+---
+
+## 論点と選択肢の記録（旧 Q-1・旧 U-1〜旧 U-6）
+
+起草時に人間の決定を待つとした論点である。**すべて 2026-12-02 に人間が AskUserQuestion の明示選択で、仕様工程の推奨案で決めた**（main セッション経由で受領）。決定の本文と退けた選択肢は D-7〜D-13 が持つ。ここには論点の問いの要旨だけを残す。
+
+| 旧番号 | 問い（要旨） | 選ばれた選択肢 | 決定の本文 |
+|---|---|---|---|
+| 旧 Q-1 | Function URL から呼ばれる BFF・SSR Lambda の、OpenNext のラッパーと変換器をどうするか（D-1〜D-5 に含まれない技術選定） | (b) 既定と同じ組み合わせを設定に明示する | D-7 |
+| 旧 U-1 | `web-app-scaffold.md` AC-4-6（web 向けの make ターゲットを増やさない）と、D-2・D-5 の make ターゲットの関係 | (b) AC-4-6 を改め、2つを例外として足す | D-8 |
+| 旧 U-2 | `build-lambda-bff-ssr` を `make verify` に組み込むか | (a) 入れない | D-9 |
+| 旧 U-3 | D-4・D-5 について ADR を起こすか | (a) 起こさない | D-10 |
+| 旧 U-4 | 静的アセットを載せる細部（古いオブジェクトを消すか・`terraform apply` との順序・`Cache-Control`） | 消さない・先に載せる・付けない | D-11 |
+| 旧 U-5 | `sync-static-assets` の実行環境 | (a) 人が devcontainer の外で実行する | D-12 |
+| 旧 U-6 | README の「バージョンと固定箇所」の表に `@opennextjs/aws` の行を足すか | (a) 足す（実装コミットと同時） | D-13 |
+
+**人間の決定を待つ論点は残っていない。** 実装工程で新たな判断（AC-1-4・1-6・2-2・2-6 ④・3-10・3-11・3-12 ②の停止条件を含む）が生じたら、推測で埋めず停止して人間へ上げる。
+
+---
+
+## 参考文献
+
+- `docs/adr/0013-aws-native-hosting-over-vercel.md`: OpenNext（AWS 向け）の採用、SST の導入の判断を実装時に委ねたこと（P-1・非スコープ）
+- `docs/adr/0003-lambda-function-url-iam-auth.md` / `docs/adr/0014-execution-role-over-vercel-oidc.md`: Function URL の IAM 認証と OAC の署名（P-4・D-7）
+- `docs/adr/0025-reference-model-with-infra-in-exclusion-axis.md`: 正解は `docs/` にあり、Issue に仕様を書き写さない
+- `docs/specs/infra-terraform.md`: 成果物のパスを変数で受け取ること・Terraform の中でビルドしないこと（D-13・AC-4-5）、Node のランタイム（D-16・AC-4-7）、CloudFront の振り分けと S3 の保護（AC-4-1〜4-3）、デプロイロールの限定列挙（D-15・AC-7-8）、Go の成果物の Makefile ターゲット（AC-9-3〜9-5・AC-9-9）、timeout（AC-4-10）
+- `docs/specs/web-app-scaffold.md`: `package-lock.json` のコミット（AC-2-3）、clone 直後の決定性（AC-6-1）、README の同期を実装コミットと同時に行うこと（AC-7）、依存の最小化（AC-8-4）、gitleaks の除外の固定（AC-8-3・AC-11・AC-12）、make ターゲットを増やさないことと本仕様の例外（AC-4-6。D-8）、npm の取得が devcontainer で成立するかが未実測であること（P-3）
+- `docs/rules/cost-guardrails.md`: BFF・SSR Lambda の予約同時実行数（本仕様は変えない）
+- `docs/rules/security.md`: 長期の認証情報を置かない・実値を書かない（AC-4-2・AC-4-5）
+- `docs/rules/commands.md`: `make verify` の中身（AC-3-14・AC-4-7）。本仕様のターゲットを表に載せない（D-8）
+- `.github/scripts/test-makefile-lambda-package.sh`: Go の `build-lambda-*` を `make test-scripts` で実際に呼ぶ fixture（P-7・D-9・AC-7-6）
