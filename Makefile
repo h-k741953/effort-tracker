@@ -213,6 +213,9 @@ test-tf: ## Terraform の terraform test（infra/terraform・infra/bootstrap の
 # （AC-9-4・AC-9-9。コミットしない）。ビルドと zip 作成は Terraform の中で
 # 行わない（AC-4-5）。Terraform 側は成果物のパスを変数で受け取るだけである
 # （D-13）。
+#
+# BFF・SSR Lambda（Next.js）と静的アセットの2本は下の節の末尾にある。
+# 仕様: docs/specs/bff-ssr-artifact-and-static-assets.md（AC-3・AC-4）。
 # =============================================================================
 
 LAMBDA_ARTIFACT_DIR      := lambda-artifacts
@@ -258,6 +261,54 @@ build-lambda-demo-data-reset: ## デモデータ日次リセット Lambda を Li
 	@rm -f $(DEMO_DATA_RESET_ZIP)
 	@cd $(DEMO_DATA_RESET_BUILD_DIR) && python3 -m zipfile -c bootstrap.zip bootstrap
 	@echo "  -> $(DEMO_DATA_RESET_ZIP)"
+
+# --- BFF・SSR Lambda（Next.js サーバー）と静的アセット ---------------------------
+# 仕様: docs/specs/bff-ssr-artifact-and-static-assets.md（AC-3・AC-4）。
+# 上の3本と違い Go のビルドではなく OpenNext のビルドである。成果物の中身は
+# サーバー関数のディレクトリの中身（接頭辞なし）に限る（D-4）。静的アセットは
+# 同じ1回のビルドが出力し、sync-static-assets が S3 へ載せる（D-5）。
+# どちらも make verify・CI の依存に入れない（D-9）。依存の取得（npm ci）はしない。
+BFF_SSR_BUILD_DIR := $(LAMBDA_ARTIFACT_DIR)/bff-ssr
+BFF_SSR_ZIP       := $(BFF_SSR_BUILD_DIR)/server-function.zip
+OPEN_NEXT_OUT     := $(WEB_DIR)/.open-next
+BFF_SSR_FUNC_DIR  := $(OPEN_NEXT_OUT)/server-functions/default
+STATIC_ASSETS_DIR := $(OPEN_NEXT_OUT)/assets
+
+.PHONY: build-lambda-bff-ssr
+build-lambda-bff-ssr: ## BFF・SSR Lambda（Next.js）を OpenNext でビルドし zip 化。静的アセットも同時に出力（AC-3）
+	@echo "==> build-lambda-bff-ssr"
+	@if [ ! -d $(WEB_DIR)/node_modules ]; then \
+	  echo "  NG: $(WEB_DIR)/node_modules が無い。先に npm ci が要る（このターゲットは依存を取得しない）。" >&2; \
+	  exit 1; \
+	fi
+	@rm -f $(BFF_SSR_ZIP)
+	@rm -rf $(OPEN_NEXT_OUT)
+	@cd $(WEB_DIR) && npx --no-install open-next build
+	@if [ ! -d $(BFF_SSR_FUNC_DIR) ]; then \
+	  echo "  NG: $(BFF_SSR_FUNC_DIR) が出力されていない。" >&2; \
+	  exit 1; \
+	fi
+	@mkdir -p $(BFF_SSR_BUILD_DIR)
+	@# サーバー関数のディレクトリの中身だけを、接頭辞なしで直下へ置く（ドットファイルを含む）
+	@cd $(BFF_SSR_FUNC_DIR) && python3 -m zipfile -c $(CURDIR)/$(BFF_SSR_ZIP) $$(ls -A)
+	@echo "  -> $(BFF_SSR_ZIP)"
+
+.PHONY: sync-static-assets
+sync-static-assets: ## 静的アセットを S3 へ載せる。人が自分の資格情報で devcontainer の外で実行する。STATIC_ASSETS_BUCKET=<バケット名> が必須（AC-4）
+	@echo "==> sync-static-assets"
+	@if [ -z "$(STATIC_ASSETS_BUCKET)" ]; then \
+	  echo "  NG: STATIC_ASSETS_BUCKET が空。make sync-static-assets STATIC_ASSETS_BUCKET=<バケット名> で与える。" >&2; \
+	  exit 1; \
+	fi
+	@if [ ! -d $(STATIC_ASSETS_DIR)/_next/static ]; then \
+	  echo "  NG: $(STATIC_ASSETS_DIR)/_next/static が無い。先に build-lambda-bff-ssr（make のターゲット）が要る（ビルドは暗黙に走らせない）。" >&2; \
+	  exit 1; \
+	fi
+	@if ! command -v aws >/dev/null 2>&1; then \
+	  echo "  NG: aws コマンドが無い。aws CLI が要る。このターゲットは devcontainer の外で人が実行するものである。" >&2; \
+	  exit 1; \
+	fi
+	@aws s3 sync $(STATIC_ASSETS_DIR)/_next/static "s3://$(STATIC_ASSETS_BUCKET)/_next/static"
 
 # =============================================================================
 # .github/scripts のロジック
