@@ -1,12 +1,13 @@
 # gitleaks 8.30.1 設定。
-# apps/web/.next 配下（Next.js のビルド生成物）のみを走査対象から除外する。
-# 根拠・範囲の限界: docs/specs/web-app-scaffold.md AC-11。
+# apps/web/.next 配下（Next.js のビルド生成物）と apps/web/.open-next 配下（OpenNext のビルド出力）のみを
+# 走査対象から除外する。
+# 根拠・範囲の限界: docs/specs/web-app-scaffold.md AC-11（AC-11-12）、docs/specs/bff-ssr-artifact-and-static-assets.md D-16。
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 # lambda-client.test.ts の 2-j（AWS 公開の SigV4 テストベクタの期待値）の Signature を
 # generic-api-key が誤検知するため、この 1 件だけを除外する。根拠: docs/specs/web-app-scaffold.md AC-11-11。
