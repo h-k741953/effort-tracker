@@ -317,6 +317,15 @@ fetch_source_ico() {
   git -C "$ROOT" show "${del}^:${ICO_PATH}" > "$out" 2>/dev/null
 }
 
+# 2-7-c の前提: 元の ICO を取得できる。幅・高さの不一致と区別して NG を出す。
+ac_2_7_c_source() {
+  local tmp rc=0
+  tmp="$(mktemp)"
+  fetch_source_ico "$tmp" && [ -s "$tmp" ] || rc=1
+  rm -f "$tmp"
+  return "$rc"
+}
+
 # 2-7-c: PNG の幅と高さが、元の ICO の最も大きい画像の幅と高さに一致する
 ac_2_7_c() {
   local tmp ico_size png_sz rc=0
@@ -381,6 +390,7 @@ check "AC-2-2/2-4 default.override が3つの dummy とラッパー・変換器�
 self_test_config
 check "AC-2-7-a favicon.ico が無く、icon.png だけがあり、public/ にアイコンが無い" ac_2_7_a
 check "AC-2-7-b icon.png は PNG（署名と直後の IHDR）である" ac_2_7_b
+check "AC-2-7-c 元の ICO を作業ツリーまたは履歴から取得できる（浅いクローンでは取得できない）" ac_2_7_c_source
 check "AC-2-7-c icon.png の幅と高さが元の ICO の最大の画像と一致する" ac_2_7_c
 check "AC-2-7 検査器の自己検査（最大の画像・PNG 判定・一覧）" self_test_icon
 check "AC-8-2 README の表に @opennextjs/aws の行が1つあり、版・固定箇所が一致する" ac_8_2

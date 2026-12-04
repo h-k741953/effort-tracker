@@ -160,6 +160,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # test-opennext-config.sh の AC-2-7-c は、削除済みの favicon.ico を
+          # 履歴（git log --diff-filter=D）から取り出して icon.png の寸法と比べる
+          # （docs/specs/bff-ssr-artifact-and-static-assets.md AC-2-7）。
+          # 浅いクローンでは辿れず Red になるため、go・secrets ジョブと揃えて全履歴を取る。
+          fetch-depth: 0
 
       # test-scripts は test-makefile-web.sh / test-apps-web-contract.sh を
       # 合流させている（docs/specs/web-app-scaffold.md AC-4-6 の制約で専用
