@@ -1644,7 +1644,20 @@ OPEN_EL="'''^apps/web/\\.open-next/'''"
 vec_paths 3-be "paths を .next の1要素だけにする（改定前の 3-a の形。要素数）" "paths = [${NEXT_EL}]"
 vec_paths 3-bf "2個目の値に選択肢を追加（| で ^infra/prod）" "paths = [${NEXT_EL}, '''^apps/web/\\.open-next/|^infra/prod''']"
 vec_paths 3-bg "2個目の値の末尾を緩和（.*）" "paths = [${NEXT_EL}, '''^apps/web/\\.open-next/.*''']"
-vec_paths 3-bh "2個目の値から ^ を欠落（12-4-d の .open-next 側と同一）" "paths = [${NEXT_EL}, '''apps/web/\\.open-next/''']"
+# 3-bh の実体（12-4-d の .open-next 側と同一。3-bh と 12-4-d が同じ fixture を共有するため、
+# 3-bh より前で1つの値として定義する）
+NO_ANCHOR_OPEN_TOML="${WORK_ROOT}/no-anchor-open.gitleaks.toml"
+cat > "$NO_ANCHOR_OPEN_TOML" <<'EOF'
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^apps/web/\.next/''', '''apps/web/\.open-next/''']
+EOF
+append_k "$NO_ANCHOR_OPEN_TOML"
+D_3BH="$(mk_struct_dir 3bh)"
+cp "$NO_ANCHOR_OPEN_TOML" "${D_3BH}/.gitleaks.toml"
+run_structure_case "3-bh 2個目の値から ^ を欠落（12-4-d の .open-next 側と同一の fixture）" "$D_3BH" violate
 vec_paths 3-bi "2個目の値の前後に空白（バイト列の完全一致。d-1-c）" "paths = [${NEXT_EL}, ''' ^apps/web/\\.open-next/ ''']"
 vec_paths 3-bj "3個目の要素（^infra/prod/）を足す（要素数）" "paths = [${NEXT_EL}, ${OPEN_EL}, '''^infra/prod/''']"
 vec_paths 3-bk "2つの要素の順序を入れ替える（順序）" "paths = [${OPEN_EL}, ${NEXT_EL}]"
@@ -1671,16 +1684,6 @@ EOF
 append_k "${D_3BN}/.gitleaks.toml"
 run_structure_case "3-bn .next の1要素に戻し、2本目の [[allowlists]] に .open-next を置く（2-b）" "$D_3BN" violate
 
-# 3-bh の実体（12-4-d の .open-next 側と同一。再利用のため1つの値として持つ）
-NO_ANCHOR_OPEN_TOML="${WORK_ROOT}/no-anchor-open.gitleaks.toml"
-cat > "$NO_ANCHOR_OPEN_TOML" <<'EOF'
-[extend]
-useDefault = true
-
-[[allowlists]]
-paths = ['''^apps/web/\.next/''', '''apps/web/\.open-next/''']
-EOF
-append_k "$NO_ANCHOR_OPEN_TOML"
 
 echo ""
 
@@ -1797,7 +1800,7 @@ BAD_NO_ANCHOR_TOML="$NO_ANCHOR_TOML"
 run_anchor_case "12-4 異常系: '^' を削ると位置ずれベクタ（vendor/... 等）に誤って一致する" "$BAD_NO_ANCHOR_TOML" violate
 
 # --- 4-c-2/4-d 対（2026-12-04）: 2個目（.open-next）の `^` を削った fixture ---
-#   実体は 3-bh（Part C）で定義済みの NO_ANCHOR_OPEN_TOML をそのまま再利用する
+#   実体は 3-bh（Part C）が `cp` で使う NO_ANCHOR_OPEN_TOML と同じ変数（同一の fixture）を使う
 #   （3-bh の行が要求する「12-4-d の .open-next 側の fixture と同一のもの」）。
 #   対の相手（正常形が合格）は上の「12-4 正常形」の1件。
 run_anchor_case "12-4-c-2 異常系: .open-next の '^' を削ると位置ずれベクタ（vendor/... 等）に誤って一致する" "$NO_ANCHOR_OPEN_TOML" violate
