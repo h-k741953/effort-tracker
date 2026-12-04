@@ -83,15 +83,34 @@ VECTOR_EXPECT=(
   nomatch nomatch nomatch nomatch nomatch nomatch nomatch nomatch
 )
 
-# extract_paths_regex <toml_file>
-#   `.gitleaks.toml` の `paths = [...]` 行から正規表現を1本だけ取り出す。
-#   対応する引用形式は 11-3 が要求するリテラル文字列（'''...''' / '...'）
-#   のみ（fact d: 基本文字列 """...""" は実際の gitleaks では読み込みに
-#   失敗するため対応しない）。要素が複数（カンマを含む）の場合は 11-3(a)
-#   違反として抽出失敗を返す。1行に収まらない複数行配列にも対応しない
-#   （実装工程が単純な1行配列を採る前提。既知の限界）。
+# 11-12-c の表（2026-12-04）。`paths` の2個目の要素（apps/web/.open-next/）に掛ける。
+# 11-4 の表は変更しない（12-4-b）。1行1件。
+VECTOR_OPEN_PATHS=(
+  "apps/web/.open-next/a.json"
+  "apps/web/.open-next/x/y/z.mjs"
+  "apps/web/open-next.config.ts"
+  "apps/web/.open-next.bak/a.json"
+  "apps/web/.open-nextx/a.json"
+  "apps/web/xopen-next/a.json"
+  "vendor/apps/web/.open-next/a.json"
+  ".open-next/a.json"
+  "apps/web/node_modules/pkg/.open-next/a.json"
+  "apps/web/src/app/page.tsx"
+)
+VECTOR_OPEN_EXPECT=(
+  match match
+  nomatch nomatch nomatch nomatch nomatch nomatch nomatch nomatch
+)
+
+# extract_paths_regex <toml_file> [index=1] [要素数=2]
+#   `.gitleaks.toml` の `paths = [...]` 行から、<index> 番目（1始まり）の正規表現を
+#   取り出す。2026-12-04 以降 `paths` の要素はちょうど2個（11-3 (a)・11-12。1個目
+#   `.next`、2個目 `.open-next`）。要素が2個でない場合・対応する引用形式
+#   （リテラル文字列 '''...''' / '...'）でない場合は抽出失敗（11-3-a 違反）を返す。
+#   [要素数] は [[rules.allowlists]] の paths（要素1個。11-11-g）を読む呼び出し用。
+#   1行に収まらない複数行配列にも対応しない（既知の限界）。
 extract_paths_regex() {
-  local toml="$1"
+  local toml="$1" idx="${2:-1}" want_count="${3:-2}"
   [ -f "$toml" ] || return 1
   local raw
   raw="$(grep -E '^[[:space:]]*paths[[:space:]]*=' "$toml" | head -n1)"
@@ -99,18 +118,25 @@ extract_paths_regex() {
   local inner
   inner="$(printf '%s' "$raw" | sed -E 's/^[^=]*=[[:space:]]*\[(.*)\][[:space:]]*$/\1/')"
   [ "$inner" != "$raw" ] || return 1
-  if printf '%s' "$inner" | grep -q ','; then
-    return 1
-  fi
-  inner="$(printf '%s' "$inner" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
-  if [[ "$inner" =~ ^\'\'\'(.*)\'\'\'$ ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-    return 0
-  elif [[ "$inner" =~ ^\'(.*)\'$ ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-    return 0
-  fi
-  return 1
+  local rest="$inner" el
+  local -a elems=()
+  while :; do
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    if [[ "$rest" =~ ^\'\'\'([^\']*)\'\'\'(.*)$ ]]; then
+      el="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+    elif [[ "$rest" =~ ^\'([^\']*)\'(.*)$ ]]; then
+      el="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+    else
+      return 1
+    fi
+    elems+=("$el")
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    [ -z "$rest" ] && break
+    [ "${rest:0:1}" = "," ] || return 1
+    rest="${rest:1}"
+  done
+  [ "${#elems[@]}" -eq "$want_count" ] || return 1
+  printf '%s' "${elems[$((idx - 1))]}"
 }
 
 # collect_path_violations <toml_file>
@@ -118,11 +144,13 @@ extract_paths_regex() {
 collect_path_violations() {
   local toml="$1"
   local -a violations=()
-  local regex rc
-  regex="$(extract_paths_regex "$toml")"
-  rc=$?
-  if [ "$rc" -ne 0 ] || [ -z "$regex" ]; then
-    violations+=("paths の正規表現を ${toml} から抽出できない（.gitleaks.toml が無い/要素が複数/引用形式が非対応 のいずれか）")
+  local regex1 regex2 rc1 rc2
+  regex1="$(extract_paths_regex "$toml" 1)"
+  rc1=$?
+  regex2="$(extract_paths_regex "$toml" 2)"
+  rc2=$?
+  if [ "$rc1" -ne 0 ] || [ "$rc2" -ne 0 ] || [ -z "$regex1" ] || [ -z "$regex2" ]; then
+    violations+=("paths の正規表現（2要素）を ${toml} から抽出できない（.gitleaks.toml が無い/要素が2個でない/引用形式が非対応 のいずれか）")
     VIOLATIONS=("${violations[@]}")
     return
   fi
@@ -130,13 +158,25 @@ collect_path_violations() {
   for i in "${!VECTOR_PATHS[@]}"; do
     path="${VECTOR_PATHS[$i]}"
     expect="${VECTOR_EXPECT[$i]}"
-    if printf '%s' "$path" | grep -Eq -- "$regex"; then
+    if printf '%s' "$path" | grep -Eq -- "$regex1"; then
       got=match
     else
       got=nomatch
     fi
     if [ "$got" != "$expect" ]; then
-      violations+=("11-4 テストベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex}）")
+      violations+=("11-4 テストベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex1}）")
+    fi
+  done
+  for i in "${!VECTOR_OPEN_PATHS[@]}"; do
+    path="${VECTOR_OPEN_PATHS[$i]}"
+    expect="${VECTOR_OPEN_EXPECT[$i]}"
+    if printf '%s' "$path" | grep -Eq -- "$regex2"; then
+      got=match
+    else
+      got=nomatch
+    fi
+    if [ "$got" != "$expect" ]; then
+      violations+=("11-12-c テストベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex2}）")
     fi
   done
   VIOLATIONS=("${violations[@]}")
@@ -180,7 +220,7 @@ cat > "$GOOD_TOML" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 run_path_case "正常系: 既定形 regex（アンカー済み・エスケープ済み）は11-4の全ベクタを満たす" "$GOOD_TOML" satisfy
 
@@ -191,18 +231,42 @@ cat > "$BAD_UNESCAPED_TOML" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/.next/''']
+paths = ['''^apps/web/.next/''', '''^apps/web/\.open-next/''']
 EOF
 run_path_case "異常系: '.' をエスケープしない regex は apps/web/xnext/a.json まで誤って除外する（11-3-c / 11-4）" "$BAD_UNESCAPED_TOML" violate \
   "apps/web/xnext/a.json"
+
+# --- fixture: 2個目の `.open-next` の `.` をエスケープし忘れると xopen-next を誤って除外する（11-12-c）
+BAD_UNESCAPED_OPEN_TOML="${WORK_ROOT}/bad-unescaped-open.gitleaks.toml"
+cat > "$BAD_UNESCAPED_OPEN_TOML" <<'EOF'
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^apps/web/\.next/''', '''^apps/web/.open-next/''']
+EOF
+run_path_case "異常系: .open-next の '.' をエスケープしない regex は apps/web/xopen-next/a.json まで誤って除外する（11-12-c）" "$BAD_UNESCAPED_OPEN_TOML" violate \
+  "apps/web/xopen-next/a.json"
+
+# --- fixture: paths の要素が1個（.next だけ。2026-12-04 改定前の正常形）は抽出できない
+ONE_ELEM_TOML="${WORK_ROOT}/one-elem.gitleaks.toml"
+cat > "$ONE_ELEM_TOML" <<'EOF'
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^apps/web/\.next/''']
+EOF
+run_path_case "異常系: paths 要素が1個（.open-next を欠く）だと抽出できない（11-3-a。2個とする）" "$ONE_ELEM_TOML" violate \
+  "抽出できない"
 
 # --- fixture: paths の要素が複数（11-3-a 違反）は抽出できない ---------------
 MULTI_TOML="${WORK_ROOT}/multi.gitleaks.toml"
 cat > "$MULTI_TOML" <<'EOF'
 [[allowlists]]
-paths = ['''^apps/web/\.next/''', '''^docs/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''', '''^docs/\.next/''']
 EOF
-run_path_case "異常系: paths 要素が複数だと抽出できない（11-3-a）" "$MULTI_TOML" violate \
+run_path_case "異常系: paths 要素が3個だと抽出できない（11-3-a。2個とする）" "$MULTI_TOML" violate \
   "抽出できない"
 
 # --- fixture: `.gitleaks.toml` が存在しない ---------------------------------
@@ -235,6 +299,7 @@ gen_dummy() {
 # パスを創作しない）。
 OUTSIDE_PATH="apps/web/src/lib/lambda-client.ts"
 INSIDE_PATH="apps/web/.next/prerender-manifest.json"
+INSIDE_OPEN_PATH="apps/web/.open-next/server-functions/default/index.mjs"
 
 write_good_toml() {
   cat > "$1" <<'EOF'
@@ -242,7 +307,7 @@ write_good_toml() {
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 }
 
@@ -251,7 +316,7 @@ write_bad_toml_no_usedefault() {
   # ルールが無効化される）をそのまま再現する fixture。
   cat > "$1" <<'EOF'
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 }
 
@@ -302,6 +367,7 @@ run_dir_case "control: config 無しで .next の外のダミーは検出され�
 # --- GOOD config: AC-11-6-a のペア（正しい実装を想定した正常系）------------
 run_dir_case "正常系: useDefault=true + allowlist → .next の外は検出される（11-6-a-(1)）" write_good_toml "$OUTSIDE_PATH" 1
 run_dir_case "正常系: useDefault=true + allowlist → .next 配下は検出されない（11-6-a-(2)）" write_good_toml "$INSIDE_PATH" 0
+run_dir_case "正常系: useDefault=true + allowlist → .open-next 配下は検出されない（11-6-a-(3)。(1) と対）" write_good_toml "$INSIDE_OPEN_PATH" 0
 
 # --- BAD config: useDefault を落とすと偽 Green になる（AC-11-2 の再現）-----
 run_dir_case "異常系: useDefault を落とすと .next の外も検出されなくなる（偽Green再現・AC-11-2）" write_bad_toml_no_usedefault "$OUTSIDE_PATH" 0
@@ -312,6 +378,7 @@ run_dir_case "異常系: useDefault を落とすと .next 配下も検出され�
 # されず検出されてしまい、2件目が Red になる（AC-11-1 が未実装のため）。
 run_dir_case "実リポジトリの .gitleaks.toml: .next の外は検出される（11-6-a-(1) 本番適用）" write_real_toml "$OUTSIDE_PATH" 1
 run_dir_case "実リポジトリの .gitleaks.toml: .next 配下は検出されない（11-6-a-(2) 本番適用）" write_real_toml "$INSIDE_PATH" 0
+run_dir_case "実リポジトリの .gitleaks.toml: .open-next 配下は検出されない（11-6-a-(3) 本番適用。11-8）" write_real_toml "$INSIDE_OPEN_PATH" 0
 
 echo ""
 
@@ -438,10 +505,59 @@ collect_structure_violations() {
     return 1
   }
 
-  # 許可する paths の値はこの1つだけ（12-2-d-1-a）。禁止パターンの列挙
-  # ではなく、許可する文字列そのものを1つに固定して比較する
-  # （12-2-d-1-d）。
-  local PATHS_DEFAULT_VALUE='^apps/web/\.next/'
+  # 許可する paths の並びは、次の2つの文字列をこの順に並べたものだけ
+  # （12-2-d-1-a。2026-12-04 改定。AC-11-12）。禁止パターンの列挙ではなく、
+  # 許可する並びそのものを1つに固定して比較する（12-2-d-1-d）。
+  local PATHS_DEFAULT_VALUE_1='^apps/web/\.next/'
+  local PATHS_DEFAULT_VALUE_2='^apps/web/\.open-next/'
+  local PATHS_DEFAULT_VALUE="${PATHS_DEFAULT_VALUE_1}, ${PATHS_DEFAULT_VALUE_2}"
+
+  # extract_literal_array <値>: `[ '''a''', '''b''' ]`（1行）を、リテラル文字列
+  #   （'''...''' / '...'）の要素の並びとして解く。要素を `\n` 区切りで標準出力へ
+  #   返す。各要素の内側は一切加工しない（12-2-d-1-c）。配列として壊れている・
+  #   リテラル文字列でない要素を含む場合は非 0（12-2-d / d-1-b）。
+  extract_literal_array() {
+    local val="$1" rest el
+    local -a elems=()
+    [[ "$val" =~ ^\[(.*)\]$ ]] || return 1
+    rest="${BASH_REMATCH[1]}"
+    while :; do
+      rest="${rest#"${rest%%[![:space:]]*}"}"
+      if [[ "$rest" =~ ^\'\'\'([^\']*)\'\'\'(.*)$ ]]; then
+        el="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+      elif [[ "$rest" =~ ^\'([^\']*)\'(.*)$ ]]; then
+        el="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+      else
+        return 1
+      fi
+      elems+=("$el")
+      rest="${rest#"${rest%%[![:space:]]*}"}"
+      [ -z "$rest" ] && break
+      [ "${rest:0:1}" = "," ] || return 1
+      rest="${rest:1}"
+    done
+    local e first=1
+    for e in "${elems[@]}"; do
+      if [ "$first" = 1 ]; then first=0; else printf '\n'; fi
+      printf '%s' "$e"
+    done
+  }
+
+  # paths_pair_joined <値>: 要素が2個のときだけ「1個目, 2個目」を返す。
+  #   2個でない（0・1・3個以上）ときは、要素数を含む別の文字列を返す
+  #   （既定値と一致しないので違反になる）。配列として壊れていれば非 0。
+  paths_pair_joined() {
+    local arr rc
+    arr="$(extract_literal_array "$1")"; rc=$?
+    [ "$rc" -eq 0 ] || return 1
+    local -a els=()
+    mapfile -t els <<< "$arr"
+    if [ "${#els[@]}" -eq 2 ]; then
+      printf '%s, %s' "${els[0]}" "${els[1]}"
+    else
+      printf '(要素 %s 個) %s' "${#els[@]}" "$arr"
+    fi
+  }
 
   # --- 12-2-k / 12-2-k-1（AC-11-11 の1件）: 許可する値は1つに固定する。
   #     regexes の比較相手は、テスト側が置いた K_SIG_VALUE（値の写しは
@@ -552,9 +668,9 @@ collect_structure_violations() {
             paths_occurrences=$((paths_occurrences + 1))
             paths_linenos+=("$lineno")
             local dotpv dotrc
-            dotpv="$(extract_single_literal_value "$val")"; dotrc=$?
+            dotpv="$(paths_pair_joined "$val")"; dotrc=$?
             if [ "$dotrc" -ne 0 ]; then
-              violations+=("行${lineno}: ドット付きキー allowlists.paths は要素1個のリテラル文字列配列ではない（2-d/2-e）: ${trimmed}")
+              violations+=("行${lineno}: ドット付きキー allowlists.paths は要素2個のリテラル文字列配列ではない（2-d/2-e）: ${trimmed}")
             elif [ "$had_comment" = "1" ]; then
               violations+=("行${lineno}: paths 行に行末コメントがある（12-2-d-2）: ${trimmed}")
             elif [ "$dotpv" != "$PATHS_DEFAULT_VALUE" ]; then
@@ -592,7 +708,7 @@ collect_structure_violations() {
             paths_occurrences=$((paths_occurrences + 1))
             paths_linenos+=("$lineno")
             local pv2 rc2
-            pv2="$(extract_single_literal_value "$val2")"; rc2=$?
+            pv2="$(paths_pair_joined "$val2")"; rc2=$?
             if [ "$rc2" -ne 0 ]; then
               violations+=("行${lineno}: [[allowlists]] 内の許可外キー/値（2-d）: ${trimmed}")
             elif [ "$had_comment" = "1" ]; then
@@ -893,7 +1009,7 @@ write_base() {
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 }
 
@@ -950,7 +1066,7 @@ useDefault = true
 disabledRules = ["generic-api-key"]
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3C}/.gitleaks.toml"
 run_structure_case "3-c 既存 [extend] 内に disabledRules を1行追加" "$D_3C" violate
@@ -962,7 +1078,7 @@ cat > "${D_3D}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 [[allowlists]]
 paths = ['''^docs/\.next/''']
@@ -980,7 +1096,7 @@ cat > "${D_3E}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 [[rules]]
 id = "aws-access-token"
@@ -997,7 +1113,7 @@ cat > "${D_3F}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 [allowlist]
 paths = ['''^vendor/''']
@@ -1014,7 +1130,7 @@ cat > "${D_3G}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 [[rules]]
 id = "generic-api-key"
@@ -1034,7 +1150,7 @@ cat > "${D_3H}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 regexes = ['''AKIA[0-9A-Z]{16}''']
 EOF
 append_k "${D_3H}/.gitleaks.toml"
@@ -1053,7 +1169,7 @@ extend.useDefault = true
 extend.disabledRules = ["generic-api-key"]
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3I}/.gitleaks.toml"
 run_structure_case "3-i トップレベルのドット付きキー extend.disabledRules" "$D_3I" violate
@@ -1072,7 +1188,7 @@ cat > "${D_3J}/.gitleaks.toml" <<'EOF'
 useDefault = true  # 理由
 
 [[allowlists]]  # 理由
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3J}/.gitleaks.toml"
 run_structure_case "3-j paths 行以外の行末コメントは誤検知しない（12-2-d-2-b。2-k の6行は含まない）" "$D_3J" satisfy
@@ -1096,7 +1212,7 @@ cat > "${D_3L}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/|^infra/prod''']
+paths = ['''^apps/web/\.next/|^infra/prod''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3L}/.gitleaks.toml"
 run_structure_case "3-l paths の値に選択肢を追加（C-3。既定値と完全一致しない）" "$D_3L" violate
@@ -1108,7 +1224,7 @@ cat > "${D_3M}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/.*''']
+paths = ['''^apps/web/\.next/.*''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3M}/.gitleaks.toml"
 run_structure_case "3-m paths の値の末尾を緩和（既定値と完全一致しない）" "$D_3M" violate
@@ -1124,7 +1240,7 @@ cat > "$NO_ANCHOR_TOML" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''apps/web/\.next/''']
+paths = ['''apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "$NO_ANCHOR_TOML"
 D_3N="$(mk_struct_dir 3n)"
@@ -1135,7 +1251,7 @@ run_structure_case "3-n paths の値から '^' が欠落（M1 の回帰。既定
 D_3O="$(mk_struct_dir 3o)"
 cat > "${D_3O}/.gitleaks.toml" <<'EOF'
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3O}/.gitleaks.toml"
 run_structure_case "3-o [extend] ブロックごと削除（W-b。2-b 補足）" "$D_3O" violate
@@ -1146,7 +1262,7 @@ cat > "${D_3P}/.gitleaks.toml" <<'EOF'
 [extend]
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3P}/.gitleaks.toml"
 run_structure_case "3-p useDefault = true の行だけ削除（12-2-c 補足）" "$D_3P" violate
@@ -1167,7 +1283,7 @@ cat > "${D_3R}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']  # 理由
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']  # 理由
 EOF
 append_k "${D_3R}/.gitleaks.toml"
 run_structure_case "3-r paths 行に行末コメント（12-2-d-2-a。W-a）" "$D_3R" violate
@@ -1179,7 +1295,7 @@ cat > "${D_3S}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = [''' ^apps/web/\.next/''']
+paths = [''' ^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3S}/.gitleaks.toml"
 run_structure_case "3-s paths の値の前後に空白（12-2-d-1-c。trim 後ではなくバイト列一致）" "$D_3S" violate
@@ -1193,7 +1309,7 @@ cat > "${D_3T}/.gitleaks.toml" <<'EOF'
   useDefault = true
 
   [[allowlists]]
-  paths = ['''^apps/web/\.next/''']
+  paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 { printf '\n'; k_block | sed -E 's/^(.+)$/  \1/'; } >> "${D_3T}/.gitleaks.toml"
 run_structure_case "3-t 各行に行頭インデント（12-2-h）" "$D_3T" violate
@@ -1228,8 +1344,8 @@ cat > "${D_3U}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3U}/.gitleaks.toml"
 run_structure_case "3-u [[allowlists]] 内に paths 2行（両方とも既定値。12-2-i-b/i-c）" "$D_3U" violate
@@ -1250,8 +1366,8 @@ cat > "${D_3V}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
-paths = ['''^apps/web/\.next/|^infra/prod''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
+paths = ['''^apps/web/\.next/|^infra/prod''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3V}/.gitleaks.toml"
 run_structure_case_min "3-v [[allowlists]] 内に paths 2行（2行目のみ既定値と不一致。12-2-i-b。違反2件以上）" "$D_3V" 2
@@ -1266,7 +1382,7 @@ useDefault = true
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3W}/.gitleaks.toml"
 run_structure_case "3-w [extend] 内に useDefault = true を2行（12-2-i-a/i-b）" "$D_3W" violate
@@ -1281,13 +1397,13 @@ run_structure_case_dup_lineno "3-w (12-2-i-g) useDefault 重複メッセージ�
 #   前に置く。現行検査が素通りする形（実測 0 件）。
 D_3X="$(mk_struct_dir 3x)"
 cat > "${D_3X}/.gitleaks.toml" <<'EOF'
-allowlists.paths = ['''^apps/web/\.next/''']
+allowlists.paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3X}/.gitleaks.toml"
 run_structure_case "3-x トップレベル allowlists.paths と [[allowlists]] 内 paths の混在（12-2-i-d）" "$D_3X" violate
@@ -1311,8 +1427,8 @@ cat > "${D_3Y}/.gitleaks.toml" <<'EOF'
 useDefault = true
 
 [[allowlists]]
-paths = ['''^apps/web/\.next/|^infra/prod''']
-paths = ['''^apps/web/\.next/''']
+paths = ['''^apps/web/\.next/|^infra/prod''', '''^apps/web/\.open-next/''']
+paths = ['''^apps/web/\.next/''', '''^apps/web/\.open-next/''']
 EOF
 append_k "${D_3Y}/.gitleaks.toml"
 run_structure_case_min "3-y [[allowlists]] 内に paths 2行（1行目が許可外の形。12-2-i-f。違反2件以上）" "$D_3Y" 2
@@ -1500,6 +1616,72 @@ KB_PATHS="${K_PATHS_LINE}"$'\n'"${K_PATHS_LINE}" \
 KB_REGEXES="${K_REGEXES_LINE}"$'\n'"${K_REGEXES_LINE}" \
   vec_kb 3-bd "[[rules.allowlists]] 内に regexes 行を 2 行（同一の値。2-l）"
 
+# =============================================================================
+# 12-3 の追加ベクタ（2026-12-04。AC-11-12 の `apps/web/.open-next/` = 2-d / 2-d-1 の2要素の検証）
+#   既存ベクタの期待値は 1 つも変えない。fixture の組み方は 3-fx-d〜3-fx-f:
+#   - 3-fx-d: 12-3 の正常形の `paths` は 2 要素の並び（write_base）。既存の不合格ベクタも
+#     この正常形から組む（上の各 fixture）。
+#   - 3-fx-e: 既存の 3-l・3-m・3-n・3-s は 1 個目（.next）を置換し、2 個目は残す。
+#   - 3-fx-f: 2 個目について同型の変異を 3-bf〜3-bi が持つ。
+#   期待はいずれも「不合格」。
+# =============================================================================
+
+# vec_paths <id> <説明> <paths 行（または複数行）>: 3-a の基準形の [[allowlists]] の
+#   `paths` 行だけを差し替え、2-k の1件を足した fixture を作る。
+vec_paths() {
+  local id="$1" desc="$2" body="$3" d
+  d="$(mk_struct_dir "$id")"
+  {
+    printf '[extend]\nuseDefault = true\n\n[[allowlists]]\n%s\n' "$body"
+  } > "${d}/.gitleaks.toml"
+  append_k "${d}/.gitleaks.toml"
+  run_structure_case "${id} ${desc}" "$d" violate
+}
+
+NEXT_EL="'''^apps/web/\\.next/'''"
+OPEN_EL="'''^apps/web/\\.open-next/'''"
+
+vec_paths 3-be "paths を .next の1要素だけにする（改定前の 3-a の形。要素数）" "paths = [${NEXT_EL}]"
+vec_paths 3-bf "2個目の値に選択肢を追加（| で ^infra/prod）" "paths = [${NEXT_EL}, '''^apps/web/\\.open-next/|^infra/prod''']"
+vec_paths 3-bg "2個目の値の末尾を緩和（.*）" "paths = [${NEXT_EL}, '''^apps/web/\\.open-next/.*''']"
+vec_paths 3-bh "2個目の値から ^ を欠落（12-4-d の .open-next 側と同一）" "paths = [${NEXT_EL}, '''apps/web/\\.open-next/''']"
+vec_paths 3-bi "2個目の値の前後に空白（バイト列の完全一致。d-1-c）" "paths = [${NEXT_EL}, ''' ^apps/web/\\.open-next/ ''']"
+vec_paths 3-bj "3個目の要素（^infra/prod/）を足す（要素数）" "paths = [${NEXT_EL}, ${OPEN_EL}, '''^infra/prod/''']"
+vec_paths 3-bk "2つの要素の順序を入れ替える（順序）" "paths = [${OPEN_EL}, ${NEXT_EL}]"
+vec_paths 3-bl ".next の要素を2個並べる（.open-next を欠く。要素数だけを見る実装を落とす）" "paths = [${NEXT_EL}, ${NEXT_EL}]"
+vec_paths 3-bm "1要素 ^apps/web/\\.(next|open-next)/ にする（選択肢で併せる形。d-1-d）" "paths = ['''^apps/web/\\.(next|open-next)/''']"
+vec_paths 3-bo "配列を要素ごとに改行して書く（値・順序は正しい。d-1-b）" "paths = [
+  ${NEXT_EL},
+  ${OPEN_EL},
+]"
+vec_paths 3-bp "2個目を基本文字列（\"...\"）で書く（解釈後の値は正しい。2-d）" "paths = [${NEXT_EL}, \"^apps/web/\\\\.open-next/\"]"
+
+# 3-bn: paths を .next の1要素に戻し、2本目の [[allowlists]] に .open-next を置く
+D_3BN="$(mk_struct_dir 3bn)"
+cat > "${D_3BN}/.gitleaks.toml" <<'EOF'
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^apps/web/\.next/''']
+
+[[allowlists]]
+paths = ['''^apps/web/\.open-next/''']
+EOF
+append_k "${D_3BN}/.gitleaks.toml"
+run_structure_case "3-bn .next の1要素に戻し、2本目の [[allowlists]] に .open-next を置く（2-b）" "$D_3BN" violate
+
+# 3-bh の実体（12-4-d の .open-next 側と同一。再利用のため1つの値として持つ）
+NO_ANCHOR_OPEN_TOML="${WORK_ROOT}/no-anchor-open.gitleaks.toml"
+cat > "$NO_ANCHOR_OPEN_TOML" <<'EOF'
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^apps/web/\.next/''', '''apps/web/\.open-next/''']
+EOF
+append_k "$NO_ANCHOR_OPEN_TOML"
+
 echo ""
 
 # =============================================================================
@@ -1521,17 +1703,31 @@ VECTOR4_EXPECT=(
   nomatch nomatch nomatch match
 )
 
+# 4-c-2（2026-12-04。AC-11-12）: 2個目（.open-next）の位置ずれベクタ。4-a〜4-d は
+# `paths` の各要素に掛ける。
+VECTOR4_OPEN_PATHS=(
+  "vendor/apps/web/.open-next/a.json"
+  "x/apps/web/.open-next/a.json"
+  "../apps/web/.open-next/a.json"
+  "apps/web/.open-next/a.json"
+)
+VECTOR4_OPEN_EXPECT=(
+  nomatch nomatch nomatch match
+)
+
 # collect_anchor_violations <toml_file>
 #   extract_paths_regex（Part A で定義済み）を再利用し、12-4 の位置ずれ
 #   ベクタと突き合わせる。
 collect_anchor_violations() {
   local toml="$1"
   local -a violations=()
-  local regex rc
-  regex="$(extract_paths_regex "$toml")"
-  rc=$?
-  if [ "$rc" -ne 0 ] || [ -z "$regex" ]; then
-    violations+=("paths の正規表現を ${toml} から抽出できない")
+  local regex1 regex2 rc1 rc2
+  regex1="$(extract_paths_regex "$toml" 1)"
+  rc1=$?
+  regex2="$(extract_paths_regex "$toml" 2)"
+  rc2=$?
+  if [ "$rc1" -ne 0 ] || [ "$rc2" -ne 0 ] || [ -z "$regex1" ] || [ -z "$regex2" ]; then
+    violations+=("paths の正規表現（2要素）を ${toml} から抽出できない")
     VIOLATIONS=("${violations[@]}")
     return
   fi
@@ -1539,13 +1735,25 @@ collect_anchor_violations() {
   for i in "${!VECTOR4_PATHS[@]}"; do
     path="${VECTOR4_PATHS[$i]}"
     expect="${VECTOR4_EXPECT[$i]}"
-    if printf '%s' "$path" | grep -Eq -- "$regex"; then
+    if printf '%s' "$path" | grep -Eq -- "$regex1"; then
       got=match
     else
       got=nomatch
     fi
     if [ "$got" != "$expect" ]; then
-      violations+=("12-4 位置ずれベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex}）")
+      violations+=("12-4 位置ずれベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex1}）")
+    fi
+  done
+  for i in "${!VECTOR4_OPEN_PATHS[@]}"; do
+    path="${VECTOR4_OPEN_PATHS[$i]}"
+    expect="${VECTOR4_OPEN_EXPECT[$i]}"
+    if printf '%s' "$path" | grep -Eq -- "$regex2"; then
+      got=match
+    else
+      got=nomatch
+    fi
+    if [ "$got" != "$expect" ]; then
+      violations+=("12-4-c-2 位置ずれベクタ不一致: ${path} は期待=${expect} 実際=${got}（regex=${regex2}）")
     fi
   done
   VIOLATIONS=("${violations[@]}")
@@ -1587,6 +1795,12 @@ run_anchor_case "12-4 正常形（^ アンカー済み）は位置ずれベク�
 #   別々に用意しない」）。
 BAD_NO_ANCHOR_TOML="$NO_ANCHOR_TOML"
 run_anchor_case "12-4 異常系: '^' を削ると位置ずれベクタ（vendor/... 等）に誤って一致する" "$BAD_NO_ANCHOR_TOML" violate
+
+# --- 4-c-2/4-d 対（2026-12-04）: 2個目（.open-next）の `^` を削った fixture ---
+#   実体は 3-bh（Part C）で定義済みの NO_ANCHOR_OPEN_TOML をそのまま再利用する
+#   （3-bh の行が要求する「12-4-d の .open-next 側の fixture と同一のもの」）。
+#   対の相手（正常形が合格）は上の「12-4 正常形」の1件。
+run_anchor_case "12-4-c-2 異常系: .open-next の '^' を削ると位置ずれベクタ（vendor/... 等）に誤って一致する" "$NO_ANCHOR_OPEN_TOML" violate
 
 # --- 実リポジトリの .gitleaks.toml（AC-12-4 の本番適用） -------------------
 # Part A（11-4, 216行目）が実ファイルに適用しているのと同じ理由。
@@ -1727,7 +1941,7 @@ extract_rules_paths_regex() {
   [ -f "$toml" ] || return 1
   tail_file="$(mktemp -p "$WORK_ROOT")"
   awk '/^\[\[rules\.allowlists\]\]/ { f = 1; next } f' "$toml" > "$tail_file"
-  extract_paths_regex "$tail_file"
+  extract_paths_regex "$tail_file" 1 1
 }
 
 # run_k_path_case <名前> <toml_file> <want:satisfy|violate> [違反に含まれるべき部分文字列...]
