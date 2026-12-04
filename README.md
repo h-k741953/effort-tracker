@@ -100,7 +100,8 @@ Lambda の呼び出しは `apps/web/src/lib/lambda-client.ts` に集約し、署
 | Terraform | 1.15.8 | `.devcontainer/Dockerfile` / `.github/workflows/ci.yml` |
 | golangci-lint | 2.12.2 | `.devcontainer/Dockerfile` / `.github/workflows/ci.yml` |
 | gitleaks | 8.30.1 | `.devcontainer/Dockerfile` / `.github/workflows/ci.yml` |
-| Next.js | 16.3.1 | `apps/web/package.json` / `apps/web/package-lock.json` |
+| Next.js | 16.4.5 | `apps/web/package.json` / `apps/web/package-lock.json` |
+| @opennextjs/aws | 4.2.1 | `apps/web/package.json` / `apps/web/package-lock.json` |
 | TypeScript（Web） | ^5（実体は 5.9.3） | `apps/web/package.json` / `apps/web/package-lock.json` |
 
 **Dockerfile と `ci.yml` の2箇所で同じ値を固定している。** 二重管理ではあるが、devcontainer と GitHub Actions では取得方法が異なり、単一の情報源にまとめる手段がない。**片方だけ上げると「ローカルで通るが CI で落ちる」が発生し、ハーネスの前提そのものが壊れる。** 上げるときは必ず同時に更新する。

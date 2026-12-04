@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // OpenNext のビルドの出力先（生成物）
+    ".open-next/**",
   ]),
 ]);
 
