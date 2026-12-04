@@ -2,7 +2,9 @@
 # OpenNext の導入・設定・README 同期の契約テスト（Issue #192 前半）。
 #
 # 仕様の単一情報源: docs/specs/bff-ssr-artifact-and-static-assets.md
-#   AC-1（1-1・1-2・1-3）・AC-2（2-1〜2-4）・AC-8（8-2・8-3）。
+#   AC-1（1-1・1-2・1-3）・AC-2（2-1〜2-4・2-7-a〜2-7-c）・AC-8（8-2・8-3）。
+#   2-7-e（本確認のやり直し）は implementer 後の人手の確認でありテスト対象外。
+#   2-7-d（変換の手段・依存を足さない）は AC-1-6（test-bff-ssr-artifact.sh）が見る。
 #
 # 【make test-scripts に合流させる】
 #   AC-1・AC-2-1〜2-4・AC-8 の検査は make test の経路に入れてよい（仕様に禁止条文なし）。
@@ -243,6 +245,132 @@ ac_8_3() {
   fi
 }
 
+# --- AC-2-7（D-15。2026-12-04）アイコンの形式 ---------------------------------
+# ICON_DIR = apps/web/src/app
+ICON_DIR="${WEB}/src/app"
+
+# icon_files <dir>: <dir> 直下で、名前が favicon. または icon. で始まるファイル（ディレクトリは除く）
+icon_files() {
+  local d="$1" f
+  [ -d "$d" ] || return 0
+  for f in "$d"/favicon.* "$d"/icon.*; do
+    [ -f "$f" ] && basename "$f"
+  done | sort -u
+}
+
+# 2-7-a: ファイルの有無
+ac_2_7_a() {
+  [ ! -e "${ICON_DIR}/favicon.ico" ] || return 1
+  [ -f "${ICON_DIR}/icon.png" ] || return 1
+  [ "$(icon_files "$ICON_DIR")" = "icon.png" ] || return 1
+  # public/ にアイコンを置かない（配信されない＝AC-7-4）
+  [ -z "$(icon_files "${WEB}/public")" ] || return 1
+}
+
+# 2-7-b: 形式。先頭8バイトが PNG の署名で、その直後のチャンクが IHDR。
+png_valid() {
+  node -e '
+    const b = require("fs").readFileSync(process.argv[1]);
+    const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const ok = b.length >= 16 && b.subarray(0, 8).equals(sig) && b.subarray(12, 16).toString("latin1") === "IHDR";
+    process.exit(ok ? 0 : 1);
+  ' "$1"
+}
+ac_2_7_b() { png_valid "${ICON_DIR}/icon.png"; }
+
+# PNG の IHDR の幅と高さ（"W H"）
+png_size() {
+  node -e '
+    const b = require("fs").readFileSync(process.argv[1]);
+    process.stdout.write(b.readUInt32BE(16) + " " + b.readUInt32BE(20));
+  ' "$1"
+}
+
+# ICO の画像の一覧のうち、最も大きいもの（幅×高さ）の "W H"。幅・高さの 0 は 256。
+ico_largest() {
+  node -e '
+    const b = require("fs").readFileSync(process.argv[1]);
+    if (b.length < 6 || b.readUInt16LE(0) !== 0 || b.readUInt16LE(2) !== 1) process.exit(1);
+    const n = b.readUInt16LE(4);
+    if (n < 1 || b.length < 6 + 16 * n) process.exit(1);
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const o = 6 + 16 * i;
+      const w = b[o] || 256, h = b[o + 1] || 256;
+      if (best === null || w * h > best[0] * best[1]) best = [w, h];
+    }
+    process.stdout.write(best[0] + " " + best[1]);
+  ' "$1"
+}
+
+# 元の ICO を <出力先> へ取り出す。作業ツリーにあればそれ、無ければ（消した後は）
+# favicon.ico を消したコミットの親から取る（2-7-c）。
+ICO_PATH="apps/web/src/app/favicon.ico"
+fetch_source_ico() {
+  local out="$1" del
+  if [ -f "${ROOT}/${ICO_PATH}" ]; then
+    cp "${ROOT}/${ICO_PATH}" "$out"
+    return
+  fi
+  del="$(git -C "$ROOT" log --diff-filter=D --format=%H -n 1 -- "$ICO_PATH" 2>/dev/null)"
+  [ -n "$del" ] || return 1
+  git -C "$ROOT" show "${del}^:${ICO_PATH}" > "$out" 2>/dev/null
+}
+
+# 2-7-c: PNG の幅と高さが、元の ICO の最も大きい画像の幅と高さに一致する
+ac_2_7_c() {
+  local tmp ico_size png_sz rc=0
+  tmp="$(mktemp)"
+  fetch_source_ico "$tmp" || { rm -f "$tmp"; return 1; }
+  ico_size="$(ico_largest "$tmp")" || { rm -f "$tmp"; return 1; }
+  rm -f "$tmp"
+  png_valid "${ICON_DIR}/icon.png" || return 1
+  png_sz="$(png_size "${ICON_DIR}/icon.png")" || return 1
+  [ -n "$ico_size" ] && [ "$ico_size" = "$png_sz" ]
+}
+
+# 自己検査（検査器が空洞でないことの陽性・陰性対照）。リポジトリの状態に依らない。
+self_test_icon() {
+  local d rc=0
+  d="$(mktemp -d)"
+  # 偽の ICO（16x16 と 32x32 と 256x256(0 表記)）。2-7-c は最大を採る。
+  node -e '
+    const sizes = [[16, 16], [32, 32], [0, 0]];
+    const b = Buffer.alloc(6 + 16 * sizes.length);
+    b.writeUInt16LE(0, 0); b.writeUInt16LE(1, 2); b.writeUInt16LE(sizes.length, 4);
+    sizes.forEach(([w, h], i) => { b[6 + 16 * i] = w; b[7 + 16 * i] = h; });
+    require("fs").writeFileSync(process.argv[1], b);
+  ' "$d/a.ico"
+  [ "$(ico_largest "$d/a.ico")" = "256 256" ] || rc=1
+  # 本物の PNG の頭（署名 + IHDR 長 + IHDR + 幅 + 高さ）
+  node -e '
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8); b.write("IHDR", 12, "latin1");
+    b.writeUInt32BE(48, 16); b.writeUInt32BE(32, 20);
+    require("fs").writeFileSync(process.argv[1], b);
+  ' "$d/ok.png"
+  png_valid "$d/ok.png" || rc=1
+  [ "$(png_size "$d/ok.png")" = "48 32" ] || rc=1
+  # 拡張子だけ替えた ICO は PNG でない（2-7-b の不合格）
+  cp "$d/a.ico" "$d/fake.png"
+  ! png_valid "$d/fake.png" || rc=1
+  # 署名だけ正しく IHDR で無いものも不合格
+  node -e '
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8); b.write("IDAT", 12, "latin1");
+    require("fs").writeFileSync(process.argv[1], b);
+  ' "$d/noihdr.png"
+  ! png_valid "$d/noihdr.png" || rc=1
+  # 一覧の探索: favicon./icon. で始まるファイルだけを数える
+  mkdir -p "$d/app"
+  : > "$d/app/icon.png"; : > "$d/app/favicon.ico"; : > "$d/app/icon.svg"; : > "$d/app/page.tsx"
+  [ "$(icon_files "$d/app" | tr '\n' ' ')" = "favicon.ico icon.png icon.svg " ] || rc=1
+  rm -r "$d"
+  return "$rc"
+}
+
 echo "==> test-opennext-config"
 check "AC-1-1 @opennextjs/aws が devDependencies にあり dependencies に無い" ac_1_1
 check "AC-1-2 版の指定が厳密な版である" ac_1_2
@@ -251,6 +379,10 @@ check "AC-1-3 lock に記録され版が package.json と一致する" ac_1_3
 check "AC-2-1 設定が apps/web 直下にあり、リポジトリ直下に無い" ac_2_1
 check "AC-2-2/2-4 default.override が3つの dummy とラッパー・変換器を明示している" ac_2_config
 self_test_config
+check "AC-2-7-a favicon.ico が無く、icon.png だけがあり、public/ にアイコンが無い" ac_2_7_a
+check "AC-2-7-b icon.png は PNG（署名と直後の IHDR）である" ac_2_7_b
+check "AC-2-7-c icon.png の幅と高さが元の ICO の最大の画像と一致する" ac_2_7_c
+check "AC-2-7 検査器の自己検査（最大の画像・PNG 判定・一覧）" self_test_icon
 check "AC-8-2 README の表に @opennextjs/aws の行が1つあり、版・固定箇所が一致する" ac_8_2
 check "AC-8-3 README の Next.js の行の版が package.json の next と一致する" ac_8_3
 
