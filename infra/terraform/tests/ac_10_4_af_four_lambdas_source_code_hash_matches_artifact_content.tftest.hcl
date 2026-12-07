@@ -17,9 +17,18 @@
 #   後者の SHA-256 と一致した（Terraform v1.15.8）。
 # 作り方（バイト列は決定的。zip 内のエントリ名・更新時刻 2026-01-01 00:00:00・
 #   属性・無圧縮を固定する）:
-#   python3 -I -c 'import zipfile; ...'  で、各 zip に dummy.txt 1本だけを入れる。
-#   中身は "dummy artifact for terraform test: <zip のベース名>\n"。
+#   実行ディレクトリ infra/terraform/testdata/ で次を実行する（各 zip に dummy.txt を
+#   1本だけ入れる。中身は "dummy artifact for terraform test: <zip のベース名>\n"）。
 #   4本（と 10-4-q 用の別名 a-/b-/c-/d- 4本）は互いに中身が異なる。
+#   python3 -I -c 'import zipfile,sys
+#   for n in sys.argv[1:]:
+#       with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_STORED) as z:
+#           i=zipfile.ZipInfo("dummy.txt",(2026,1,1,0,0,0)); i.external_attr=0o644<<16
+#           z.writestr(i,("dummy artifact for terraform test: %s\n"%n).encode())' \
+#     bff-ssr domain-api cloudfront-killswitch demo-data-reset \
+#     a-bff-ssr b-domain-api c-cloudfront-killswitch d-demo-data-reset
+#   別の作業ディレクトリで再生成した8個が、コミット済みの zip とバイト一致することを
+#   cmp で確かめてある。
 #
 # --- 期待値（Terraform の外で求めたリテラル）---
 # 次のコマンドで求めた SHA-256 のダイジェストの base64。
@@ -29,7 +38,14 @@
 #   cloudfront-killswitch.zip knwhBnWZIuDwjl5ggqD8gzIvPHqkbMpD2idi5xW7ac8=
 #   demo-data-reset.zip      uPMN6j1Y/LaxECMgVubx8YYZbFMfdX7KbWcAUoI4szE=
 # `filebase64sha256` と `var.*` は期待値に使わない（構成の式の写しになるため）。
+# 比較は `"リテラル" == aws_lambda_function.*.source_code_hash` の向きで書く。左右を
+#   入れ替えると、gitleaks の generic-api-key が `domain_api` の `api` をキーワードと
+#   みなし、期待値のリテラルを誤検知する。
 # assert は4本それぞれ別に書く（for 式で束ねない）。
+#
+# 陽性対照（属性を外した結果）: 構成から source_code_hash を外すと、mock_provider の
+#   plan では未設定の source_code_hash は unknown になり、assert が
+#   `Unknown condition value` のエラーで落ちる。
 #
 # 割り当てを入れ替えた run（artifacts_are_rotated）は、構成がダミーの zip の
 # ハッシュ値をリテラルで書いた形を落とす。
