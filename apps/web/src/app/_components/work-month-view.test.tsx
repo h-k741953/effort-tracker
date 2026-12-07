@@ -890,6 +890,8 @@ describe("① 祝日と平日で業務の振る舞いが変わらない（入力
   const PUT_PATH = `${MONTH}/daily-records/${TARGET}`;
   const REJECT_MESSAGE = "終了は開始より後の時刻にしてください";
   const EDITED_RECORD = dailyRecord(TARGET, t(9, 0), t(17, 0), { start: t(12, 0), end: t(13, 0) }, hm(7, 0));
+  /** 2通りの比較を1件で行う行の時間切れ（下の it の注記）。 */
+  const HOLIDAY_COMPARISON_TIMEOUT_MS = 20_000;
 
   const totalText = () => screen.getByRole("heading", { name: "総稼働時間" }).parentElement?.textContent ?? "";
   /** 総稼働時間の値そのもの（見出しの字面を除いた残り）。部分一致で読まない。 */
@@ -981,6 +983,10 @@ describe("① 祝日と平日で業務の振る舞いが変わらない（入力
     return { marker, observed, requestLog };
   }
 
+  // この1件だけ時間切れを既定の 5000ms から延ばす（#201）。比べるために同じ操作（保存・編集・削除・締め）を2通り描いて行い、
+  // そのたびに *ByRole が名前と hidden の判定で jsdom の getComputedStyle を呼ぶため、本質的に重い（このファイルの他の行の数倍）。
+  // 遅いのは CPU の取り合いで伸びたときだけで、待ちや無限ループではない（待ちの上限は findBy／waitFor の側が持つ）。
+  // 他の行・設定ファイルの testTimeout は変えない。
   it("対象の日だけ祝日にした側と平日の側で、操作要素・要求の列・稼働時間・総稼働時間・編集・削除・締めが一致する", async () => {
     const holiday = await scenario((date) => date === TARGET);
     const weekday = await scenario(() => false);
@@ -1027,5 +1033,5 @@ describe("① 祝日と平日で業務の振る舞いが変わらない（入力
     // 比較: 祝日と平日で全観測と、送った要求の列（メソッド・パス・本文、GET を含み順序つき）が深く等しい
     expect(holiday.observed).toEqual(weekday.observed);
     expect(holiday.requestLog).toEqual(weekday.requestLog);
-  });
+  }, HOLIDAY_COMPARISON_TIMEOUT_MS);
 });
