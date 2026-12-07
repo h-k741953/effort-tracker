@@ -56,12 +56,13 @@ resource "aws_cloudwatch_log_group" "cloudfront_killswitch" {
 }
 
 resource "aws_lambda_function" "cloudfront_killswitch" {
-  function_name = local.cloudfront_killswitch_function_name
-  role          = aws_iam_role.cloudfront_killswitch.arn
-  runtime       = "provided.al2023" # D-17
-  handler       = "bootstrap"
-  filename      = var.cloudfront_killswitch_lambda_artifact_path
-  timeout       = 30 # AC-4-10・10-4-ac: 既定の 3 秒に任せず明示する
+  function_name    = local.cloudfront_killswitch_function_name
+  role             = aws_iam_role.cloudfront_killswitch.arn
+  runtime          = "provided.al2023" # D-17
+  handler          = "bootstrap"
+  filename         = var.cloudfront_killswitch_lambda_artifact_path
+  source_code_hash = filebase64sha256(var.cloudfront_killswitch_lambda_artifact_path)
+  timeout          = 30 # AC-4-10・10-4-ac: 既定の 3 秒に任せず明示する
 
   reserved_concurrent_executions = 1 # docs/rules/cost-guardrails.md（他2本と異なる値）
 
