@@ -47,7 +47,7 @@
 #   plan では未設定の source_code_hash は unknown になり、assert が
 #   `Unknown condition value` のエラーで落ちる。
 #
-# 割り当てを入れ替えた run（artifacts_are_rotated）は、構成がダミーの zip の
+# 割り当てを入れ替えた run（source_code_hash_follows_artifact_assignment_when_rotated）は、構成がダミーの zip の
 # ハッシュ値をリテラルで書いた形を落とす。
 
 mock_provider "aws" {}
