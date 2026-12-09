@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 // レート制限の状態はテストごとに初期化する（終端仕様 AC-11-7 (iv)）。
 // AC-10-4: Vitest 標準の expect だけを使う。
 import { routeHandlerRateLimiter } from "./rate-limit";
-import { handleSignInCallback } from "./auth-handlers";
+import { handleSignInCallback } from "./auth-callback-handler";
 import {
   ALL_BUSINESS_HANDLERS,
   BUSINESS_HANDLERS,
@@ -326,7 +326,7 @@ describe("AC-5-7: 401 の本文は終端仕様の検証失敗の 401 と同じ�
     // 終端仕様 AC-11-2 (ii): コードもセッションも持たない戻りは検証に失敗して 401。
     const callback = await handleSignInCallback(
       new Request("https://public.example.test/api/auth/callback"),
-      { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource },
+      { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource, lambdaClient: fakeClient().client },
     );
 
     expect(callback.status).toBe(401);
@@ -479,7 +479,7 @@ describe("AC-5-3 順3・5-j: R-10・R-11 のセッションの扱い（検査 5-
       );
       const callback = await handleSignInCallback(
         new Request("https://public.example.test/api/auth/callback"),
-        { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource },
+        { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource, lambdaClient: fakeClient().client },
       );
 
       expect(response.status).toBe(401);
@@ -501,7 +501,7 @@ describe("AC-5-3 順3・5-j: R-10・R-11 のセッションの扱い（検査 5-
       );
       const callback = await handleSignInCallback(
         new Request("https://public.example.test/api/auth/callback"),
-        { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource },
+        { now: NOW, environment: ENVIRONMENT, publicKeyResolver: fakePublicKeySource, lambdaClient: fakeClient().client },
       );
 
       expect(response.status).toBe(401);
