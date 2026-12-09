@@ -39,6 +39,7 @@ type routerSpies struct {
 	rejectWorkMonth   handlerSpy
 	listContracts     handlerSpy
 	listWorkTrends    handlerSpy
+	provisionContract handlerSpy
 }
 
 func (s *routerSpies) endpoints() lambda.Endpoints {
@@ -52,6 +53,7 @@ func (s *routerSpies) endpoints() lambda.Endpoints {
 		RejectWorkMonth:   &s.rejectWorkMonth,
 		ListContracts:     &s.listContracts,
 		ListWorkTrends:    &s.listWorkTrends,
+		ProvisionContract: &s.provisionContract,
 	}
 }
 
@@ -68,6 +70,7 @@ func (s *routerSpies) named() map[string]*handlerSpy {
 		"RejectWorkMonth":   &s.rejectWorkMonth,
 		"ListContracts":     &s.listContracts,
 		"ListWorkTrends":    &s.listWorkTrends,
+		"ProvisionContract": &s.provisionContract,
 	}
 }
 
@@ -88,6 +91,7 @@ var endpointTable = []struct {
 	{"E-7 RejectWorkMonth", http.MethodPost, "/work-months/ctr-0001/2026-07/reject", "RejectWorkMonth"},
 	{"E-8 ListContracts", http.MethodGet, "/contracts", "ListContracts"},
 	{"E-9 ListWorkTrends", http.MethodGet, "/work-trends", "ListWorkTrends"},
+	{"E-10 ProvisionContract", http.MethodPost, "/contract-provisioning", "ProvisionContract"},
 }
 
 // TestRouter_DispatchesExactlyOneEndpoint は AC-12-15①を検査する。
@@ -129,6 +133,7 @@ func TestNewRouter_NilEndpoint_Panics(t *testing.T) {
 			RejectWorkMonth:   noopHandler,
 			ListContracts:     noopHandler,
 			ListWorkTrends:    noopHandler,
+			ProvisionContract: noopHandler,
 		}
 	}
 
@@ -145,6 +150,7 @@ func TestNewRouter_NilEndpoint_Panics(t *testing.T) {
 		{"RejectWorkMonth", func(e *lambda.Endpoints) { e.RejectWorkMonth = nil }},
 		{"ListContracts", func(e *lambda.Endpoints) { e.ListContracts = nil }},
 		{"ListWorkTrends", func(e *lambda.Endpoints) { e.ListWorkTrends = nil }},
+		{"ProvisionContract", func(e *lambda.Endpoints) { e.ProvisionContract = nil }},
 	}
 
 	for _, tt := range tests {
@@ -183,6 +189,9 @@ func TestRouter_UndefinedPathOrMethod_ReturnsNotFound(t *testing.T) {
 		{"E-9のパスに定義のないメソッド(PUT)", http.MethodPut, "/work-trends"},
 		{"E-9のパスに定義のないメソッド(POST)", http.MethodPost, "/work-trends"},
 		{"E-9のパスに定義のないメソッド(DELETE)", http.MethodDelete, "/work-trends"},
+		{"E-10のパスに定義のないメソッド(GET)", http.MethodGet, "/contract-provisioning"},
+		{"E-10のパスに定義のないメソッド(PUT)", http.MethodPut, "/contract-provisioning"},
+		{"E-10のパスに定義のないメソッド(DELETE)", http.MethodDelete, "/contract-provisioning"},
 		{"E-8のパスにぶら下がる未定義パス", http.MethodGet, "/contracts/ctr-0001"},
 		{"E-9のパスにぶら下がる未定義パス", http.MethodGet, "/work-trends/ctr-0001"},
 		{"定義のないパス", http.MethodGet, "/unknown-resource"},

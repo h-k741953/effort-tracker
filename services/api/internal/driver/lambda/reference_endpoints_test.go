@@ -450,6 +450,7 @@ func TestAssembly_ListContracts_WiresGatewayPresenterAndQueryParameters(t *testi
 		RejectWorkMonth:   noopHandler,
 		ListContracts:     lambda.NewListContractsHandler(lambda.BuildListContractsInvoker(db)),
 		ListWorkTrends:    noopHandler,
+		ProvisionContract: noopHandler,
 	})
 
 	rec := serve(router, http.MethodGet, "/contracts?engineerId=eng-asm-8&yearMonth=2027-03", engineerHeaders("eng-asm-8"))
@@ -509,6 +510,7 @@ func TestAssembly_ListWorkTrends_WiresGatewayPresenterAndQueryParameters(t *test
 		RejectWorkMonth:   noopHandler,
 		ListContracts:     noopHandler,
 		ListWorkTrends:    lambda.NewListWorkTrendsHandler(lambda.BuildListWorkTrendsInvoker(db)),
+		ProvisionContract: noopHandler,
 	})
 
 	rec := serve(router, http.MethodGet, "/work-trends?engineerId=eng-asm-9", engineerHeaders("eng-asm-9"))
