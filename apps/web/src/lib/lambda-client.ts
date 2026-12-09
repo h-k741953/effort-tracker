@@ -50,7 +50,7 @@ interface WorkMonthKey {
   readonly actor: Actor;
 }
 
-/** 契約のエンドポイント E-1〜E-9 を表す値（1-5: 呼び先のオリジンは持たない）。 */
+/** 契約のエンドポイント E-1〜E-10 を表す値（1-5: 呼び先のオリジンは持たない）。 */
 export type DomainApiRequest =
   | ({ readonly endpoint: "E-1" } & WorkMonthKey)
   | { readonly endpoint: "E-2"; readonly query: ListQuery; readonly actor: Actor }
@@ -72,7 +72,9 @@ export type DomainApiRequest =
       readonly endpoint: "E-9";
       readonly query: { readonly engineerId: string };
       readonly actor: Actor;
-    };
+    }
+  // E-10（利用者の契約の用意）。本文・クエリを持たない（AC-6-11）。
+  | { readonly endpoint: "E-10"; readonly actor: Actor };
 
 /** AC-8-1 の3分類。 */
 export type LambdaClientResult =
@@ -257,7 +259,7 @@ function queryString(entries: ReadonlyArray<readonly [string, string | undefined
   return pairs.length === 0 ? "" : `?${pairs.join("&")}`;
 }
 
-/** 契約のエンドポイント一覧（E-1〜E-9）に従ってメソッドとパスを決める（6-2）。 */
+/** 契約のエンドポイント一覧（E-1〜E-10）に従ってメソッドとパスを決める（6-2）。 */
 function targetOf(request: DomainApiRequest): Target {
   if (request.endpoint === "E-2") {
     const { engineerId, state, limit, offset } = request.query;
@@ -291,6 +293,10 @@ function targetOf(request: DomainApiRequest): Target {
       query: queryString([["engineerId", request.query.engineerId]]),
       actor: request.actor,
     };
+  }
+
+  if (request.endpoint === "E-10") {
+    return { method: "POST", path: "/contract-provisioning", query: "", actor: request.actor };
   }
 
   const month = `/work-months/${encodeSegment(request.contractId)}/${encodeSegment(request.yearMonth)}`;

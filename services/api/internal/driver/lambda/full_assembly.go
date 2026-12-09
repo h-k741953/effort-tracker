@@ -36,5 +36,6 @@ func NewHandler(db gateway.DB, clock port.Clock) http.Handler {
 		RejectWorkMonth:   NewRejectWorkMonthHandler(BuildRejectWorkMonthInvoker(db)),
 		ListContracts:     NewListContractsHandler(BuildListContractsInvoker(db)),
 		ListWorkTrends:    NewListWorkTrendsHandler(BuildListWorkTrendsInvoker(db)),
+		ProvisionContract: NewProvisionContractHandler(BuildProvisionContractInvoker(db, clock)),
 	})
 }
