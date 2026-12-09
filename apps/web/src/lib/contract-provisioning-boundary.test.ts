@@ -175,7 +175,6 @@ function provisioningRouteViolations(routeFiles: readonly string[]): string[] {
 function importViolations(population: readonly SourceFile[]): string[] {
   const problems: string[] = [];
   const handlerName = baseNameWithoutExtension(CALLBACK_HANDLER);
-  const routeFiles = population.map(({ file }) => file).filter(isRouteUnderApi);
 
   // (i) 名指したファイルを import するファイルがちょうど1つで、それがサインインの戻りの route.ts。
   const importers = population
@@ -185,7 +184,7 @@ function importViolations(population: readonly SourceFile[]): string[] {
     .sort();
   if (importers.length !== 1) {
     problems.push(`(i) サインインの戻りの処理のファイルを import するファイルが ${importers.length} 件: ${importers.join(", ")}`);
-  } else if (importers[0] !== CALLBACK_ROUTE || !routeFiles.includes(CALLBACK_ROUTE)) {
+  } else if (importers[0] !== CALLBACK_ROUTE) {
     problems.push(`(i) import するファイルがサインインの戻りの route.ts でない: ${importers[0]}`);
   }
 
@@ -360,6 +359,14 @@ describe("7-n（陽性対照）: 7-m の判定を合成入力へ当てる", () =
     { name: "(v-1) 指定子が @/lib/…", population: roleImport("@/lib/auth-callback-handler") },
     { name: "(v-2) 指定子が相対（../…）", population: roleImport("../../../../lib/auth-callback-handler") },
     { name: "(v-3) 指定子が拡張子つき", population: roleImport("@/lib/auth-callback-handler.ts") },
+    {
+      name: "(i') import するのは1件だけだが、それがサインインの戻りの route.ts ではない（role/route.ts だけが import する）",
+      population: replace(CALLBACK_ROUTE, "export async function GET() {}").map((entry) =>
+        entry.file === "app/api/auth/role/route.ts"
+          ? { ...entry, text: 'import { x } from "@/lib/auth-callback-handler";\nexport async function POST() {}' }
+          : entry,
+      ),
+    },
     {
       name: "(vi) どのファイルもサインインの戻りの処理のファイルを import しない（0件）",
       population: replace(CALLBACK_ROUTE, "export async function GET() {}"),
