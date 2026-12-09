@@ -50,6 +50,8 @@ const ENVIRONMENT: Environment = {
   COGNITO_CLIENT_ID: CLIENT_ID,
   COGNITO_DOMAIN_PREFIX: "effort-tracker-dummy",
   PUBLIC_ORIGIN,
+  // 7-2・7-d: 署名鍵が未設定なら E-10 を呼ばない。12-c は鍵が設定された構成を前提とする。
+  ROLE_COOKIE_SIGNING_KEY: "dummy-role-cookie-signing-key-0123456789",
 };
 
 /** 12-i: 要求が名乗る別のオリジン（構成側の公開オリジンとは異なる）。 */
