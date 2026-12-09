@@ -45,7 +45,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 | P-5 | plan（apply を含む）の前に、4本の Lambda の成果物がすべて存在していなければならない。変更が1本に限られる場合も4本を先に作る | `infra-terraform.md` AC-4-11 ⑦・D-28 |
 | P-6 | 成果物を作る手段は Makefile のターゲットである。ドメイン API・CloudFront 遮断は `infra-terraform.md` AC-9、リセット用は `demo-data-reset.md` AC-12-7、BFF・SSR は `bff-ssr-artifact-and-static-assets.md` AC-3 が持つ。BFF・SSR の zip と静的アセットは同じ1回のビルドから出たものでなければならない | 左の各条文、`bff-ssr-artifact-and-static-assets.md` AC-3-7 |
 | P-7 | 静的アセットは `terraform apply`（BFF・SSR Lambda の更新）より先に載せる。順序は機械検査しない | `bff-ssr-artifact-and-static-assets.md` D-11 ②・AC-4-9・AC-7-8 |
-| P-8 | 公開ドメインは CloudFront の既定ドメインであり、apply まで確定しない。サインインの戻り先と公開オリジンは、既定値を持たない変数で受け取る | `cognito-auth-infra.md` P-7・AC-5-3・AC-8-9、`infra-terraform.md` D-14 |
+| P-8 | 公開ドメインは CloudFront の既定ドメインであり、apply まで確定しない。サインインの戻り先と公開オリジンは、既定値を持たない変数で受け取る | `cognito-auth-infra.md` P-7・AC-5-3（サインインの戻り先を変数で受け取る）・AC-8-9（公開オリジンを変数で受け取る。既定値を持たせないのは同 (i)）、`infra/terraform/cognito.tf` の `cognito_callback_urls`（サインインの戻り先の変数が既定値を持たないのは構成が持つ事実であり、条文は定めていない）、`infra-terraform.md` D-14 |
 | P-9 | デプロイロール自身・凍結ポリシー・Budget 系のリソース・boundary ポリシー等に差分がある apply は、CI のデプロイロールからは通らない。人が承認したうえで、デプロイロールとは別の資格情報で apply する | `infra-terraform.md` AC-7-8 ⑩・12-10、ADR 0024 決定4、ADR 0026 決定2 |
 | P-10 | 初回デプロイの前に、人が実環境（Neon）で、デモの契約以外の契約の行が無いことと、DDL の型が既存のテーブルと合うことを確かめる。合わなければデプロイを進めず人へ上げる | `demo-data-reset.md` AC-3-6・AC-3-6-a |
 | P-11 | 初回デプロイの直後に、人がリセット用 Lambda を手で1回起動し、成功をログで確かめる。起動のために、イベント源・リソースベースのポリシー・Function URL を足さない | `demo-data-reset.md` AC-3-6-b・AC-12-1 |
@@ -76,6 +76,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 
 ```mermaid
 flowchart TD
+  Z["I-0 前提が満たされていることを確かめる"] --> A
   A["I-1〜I-2 デプロイ前の確認（Neon）"] --> B["I-3 state バケットを作る"]
   B --> C["I-4 SSM に値を投入する"]
   C --> D["I-5 4本の成果物を作る"]
@@ -85,6 +86,8 @@ flowchart TD
   G --> H["I-9 リセット用 Lambda を手で1回起動し、ログで確かめる"]
   H --> I["I-10 README にデモ URL を載せる"]
 ```
+
+図は順番のある手順（I-0〜I-10）だけを描く。I-C は順番を問わない手順であるため図に含めない（表の最終行）。
 
 | # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
 |---|---|---|---|
