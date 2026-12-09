@@ -186,7 +186,7 @@ func TestProvisionContract_PersistenceFailure(t *testing.T) {
 func TestBuildProvisionContractInvoker(t *testing.T) {
 	db := newFakeDB()
 	clock := &fakeClock{today: mustDate(t, 2026, 10, 29)}
-	var build func(port.ProvisionContractOutputPort) lambda.ProvisionContractInvoker = lambda.BuildProvisionContractInvoker(db, clock)
+	build := lambda.BuildProvisionContractInvoker(db, clock)
 	handler := lambda.NewProvisionContractHandler(build)
 
 	rec := servePOST(handler, "/contract-provisioning", "", map[string]string{"X-Actor-Id": "abc", "X-Actor-Role": "Engineer"})

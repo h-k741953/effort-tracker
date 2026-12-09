@@ -158,7 +158,7 @@ func TestProvisionContract_ContractID(t *testing.T) {
 			t.Errorf("識別子の長さ = %d, want 64（%q）", len(got), got)
 		}
 		for _, r := range got {
-			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
 				t.Errorf("識別子に 0-9a-f 以外の文字 %q がある（%q）", r, got)
 				break
 			}
