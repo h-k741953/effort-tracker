@@ -227,7 +227,15 @@ describe("7-e・7-h: lambda-client の結果を問わず応答が変わらない
 // --- 7-6 ----------------------------------------------------------------------
 
 describe("7-6: E-10 の応答を待ってから応答を返す（応答の後に呼ぶ形にしない）", () => {
+  // 偽タイマーはこの describe の中だけで使い、他のテストへ漏らさない。
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("lambda-client の呼び出しが終わるまで、サインインの戻りの応答は返らない", async () => {
+    // setTimeout / clearTimeout だけを偽にする。E-10 の呼び出し後に BFF 側が独自のタイマー
+    // （lambda-client より短い時間切れなど）で応答を返す違反を、実時間の sleep なしで見抜くため。
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let release: (result: LambdaClientResult) => void = () => {};
     const pending = new Promise<LambdaClientResult>((resolve) => {
       release = resolve;
@@ -249,6 +257,8 @@ describe("7-6: E-10 の応答を待ってから応答を返す（応答の後に
     await vi.waitFor(() => {
       expect(called).toBe(1);
     });
+    // 仕掛かりのタイマーを全部満了させても、E-10 が未完了のうちは応答が返らない。
+    await vi.runAllTimersAsync();
     expect(settled).toBe(false);
 
     release({ kind: "success", status: 200, body: {} });
