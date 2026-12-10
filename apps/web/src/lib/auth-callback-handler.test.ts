@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // docs/specs/engineer-contract-provisioning.md AC-7 の検査 7-a〜7-e・7-h（サインインの戻りが
 // E-10 を呼ぶ振る舞い）と、7-6（応答の前に E-10 を待つ・再試行しない）。
 // 7-f（拒否の経路では呼ばない）・7-g（従来の構成欠落では呼ばない）は、入力を共有する既存の検査
@@ -245,9 +245,10 @@ describe("7-6: E-10 の応答を待ってから応答を返す（応答の後に
       settled = true;
       return response;
     });
-    // 戻りの処理が E-10 の呼び出しまで進む時間を与える（外部へ通信しない Fake だけなので短くてよい）。
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(called).toBe(1);
+    // 戻りの処理が E-10 の呼び出しまで進むのを、固定の時間ではなく条件（呼び出しの到達）で待つ。
+    await vi.waitFor(() => {
+      expect(called).toBe(1);
+    });
     expect(settled).toBe(false);
 
     release({ kind: "success", status: 200, body: {} });
