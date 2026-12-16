@@ -6,6 +6,8 @@
 //   側の withRequestRateLimit）。
 // - AC-3-4 (iii) / AC-4-1 / AC-4-2: 応答の本文・ヘッダに、トークン・その一部・
 //   失敗の内部的な理由を載せない。
+// - サインインの戻り（AC-11-2 (ii)）は auth-callback-handler.ts へ分ける
+//   （engineer-contract-provisioning.md AC-7-9）。
 // - AC-9: ここで作るのは AC-11-2 の 3 つだけ。業務エンドポイントを発明しない。
 //   lambda-client（SigV4）はスタブも置かない。
 import type { Environment } from "./auth-config";
@@ -18,19 +20,16 @@ import {
   buildAuthorizeUrl,
   createOAuthState,
   createPkcePair,
-  exchangeAuthorizationCode,
   resolveRedirectUri,
 } from "./cognito-oidc";
 import type { PublicKeyResolver } from "./jwt-verifier";
-import { createCognitoPublicKeyResolver, verifyToken } from "./jwt-verifier";
+import { createCognitoPublicKeyResolver } from "./jwt-verifier";
 import type { Role } from "./role-cookie";
 import { ROLE_COOKIE_NAME, resolveEffectiveRole, signRoleCookie } from "./role-cookie";
 import {
   OAUTH_CODE_VERIFIER_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
   expiredAuthCookies,
-  expireCookie,
   parseCookieHeader,
   resolveVerifiedSession,
   serializeCookie,
@@ -43,10 +42,7 @@ const OAUTH_HANDSHAKE_MAX_AGE_SECONDS = 600;
  * セッション Cookie の寿命（秒）。構成側の id_token_validity（60 分）と揃える。
  * **一致は機械検査されない**（限界 10-2 と同じ性質）。
  */
-const SESSION_MAX_AGE_SECONDS = 3600;
-
-/** サインイン後の戻り先（画面は login-ui.md の担当。ここでは入口へ戻すだけ）。 */
-const SIGN_IN_LANDING_PATH = "/";
+export const SESSION_MAX_AGE_SECONDS = 3600;
 
 function textResponse(status: number, body: string, headers?: Headers): Response {
   const responseHeaders = headers ?? new Headers();
@@ -54,7 +50,7 @@ function textResponse(status: number, body: string, headers?: Headers): Response
   return new Response(body, { status, headers: responseHeaders });
 }
 
-function redirectResponse(location: string, setCookies: readonly string[]): Response {
+export function redirectResponse(location: string, setCookies: readonly string[]): Response {
   const headers = new Headers();
   headers.set("Location", location);
   headers.set("Cache-Control", "no-store");
@@ -82,7 +78,7 @@ export function unauthenticatedResponse(): Response {
  * AC-7-7 (i): ステータスは 5xx（401・429 と同じ値にしない）。具体の値は
  * 実装側が持つ（AC-7-7 (v)・限界 10-17）。
  */
-function misconfiguredResponse(): Response {
+export function misconfiguredResponse(): Response {
   return textResponse(500, "");
 }
 
@@ -142,86 +138,6 @@ export async function handleSignInStart(
       }),
     ],
   );
-}
-
-/**
- * (ii) サインインの戻り（AC-11-2 (ii)）。認可コードを**サーバー側で**トークンへ
- * 交換し、AC-2 の検証を通してから検証済みセッションの Cookie を確立する。
- * 検証に失敗したら AC-3-4 に従う（401・Cookie の破棄・理由を載せない）。
- */
-export async function handleSignInCallback(
-  request: Request,
-  options: {
-    now: Date;
-    environment?: Environment;
-    publicKeyResolver?: PublicKeyResolver;
-  },
-): Promise<Response> {
-  const config = loadAuthConfig(options.environment);
-  if (!config.ok) {
-    return misconfiguredResponse();
-  }
-  // AC-7-6: 戻り先は構成側から受け取った公開オリジンだけから決める。
-  const publicOrigin = loadPublicOrigin(options.environment);
-  if (!publicOrigin.ok) {
-    return misconfiguredResponse();
-  }
-
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get("code");
-  const state = requestUrl.searchParams.get("state");
-  const cookies = parseCookieHeader(request.headers.get("cookie"));
-  const expectedState = cookies.get(OAUTH_STATE_COOKIE_NAME);
-  const codeVerifier = cookies.get(OAUTH_CODE_VERIFIER_COOKIE_NAME);
-
-  // AC-12-3 / AC-12-4: 欠落・不一致・空はすべて拒否側に含める。空の state
-  // 同士が一致してしまう／空の検証値が undefined 判定を抜けることのないよう、
-  // 明示的に長さ 0 も拒否する。
-  if (
-    typeof code !== "string" ||
-    code.length === 0 ||
-    typeof state !== "string" ||
-    state.length === 0 ||
-    expectedState === undefined ||
-    expectedState.length === 0 ||
-    state !== expectedState ||
-    codeVerifier === undefined ||
-    codeVerifier.length === 0
-  ) {
-    return unauthenticatedResponse();
-  }
-
-  const exchanged = await exchangeAuthorizationCode({
-    config: config.value,
-    code,
-    redirectUri: resolveRedirectUri(publicOrigin.value),
-    codeVerifier,
-  });
-  if (!exchanged.ok) {
-    return unauthenticatedResponse();
-  }
-
-  // AC-1-1: 検証は BFF でのみ行う。ブラウザ側の申告を採用しない。
-  const verified = await verifyToken({
-    token: exchanged.idToken,
-    now: options.now,
-    issuer: config.value.issuer,
-    clientId: config.value.clientId,
-    publicKeyResolver:
-      options.publicKeyResolver ?? createCognitoPublicKeyResolver(),
-  });
-  if (!verified.ok) {
-    return unauthenticatedResponse();
-  }
-
-  // AC-4-2: トークンを URL へ載せない。運ぶのは Cookie（AC-5-8）だけである。
-  return redirectResponse(SIGN_IN_LANDING_PATH, [
-    serializeCookie(SESSION_COOKIE_NAME, exchanged.idToken, {
-      maxAgeSeconds: SESSION_MAX_AGE_SECONDS,
-    }),
-    expireCookie(OAUTH_STATE_COOKIE_NAME),
-    expireCookie(OAUTH_CODE_VERIFIER_COOKIE_NAME),
-  ]);
 }
 
 /**

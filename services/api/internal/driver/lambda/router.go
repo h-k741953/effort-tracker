@@ -30,6 +30,7 @@ type Endpoints struct {
 	RejectWorkMonth   http.Handler
 	ListContracts     http.Handler
 	ListWorkTrends    http.Handler
+	ProvisionContract http.Handler
 }
 
 // NewRouter は Endpoints をパス・メソッドへ振り分ける http.Handler を返す
@@ -53,6 +54,7 @@ func NewRouter(endpoints Endpoints) http.Handler {
 	requireEndpoint("RejectWorkMonth", endpoints.RejectWorkMonth)
 	requireEndpoint("ListContracts", endpoints.ListContracts)
 	requireEndpoint("ListWorkTrends", endpoints.ListWorkTrends)
+	requireEndpoint("ProvisionContract", endpoints.ProvisionContract)
 
 	mux := http.NewServeMux()
 
@@ -80,6 +82,9 @@ func NewRouter(endpoints Endpoints) http.Handler {
 	}))
 	mux.Handle("/work-trends", methodDispatch(map[string]http.Handler{
 		http.MethodGet: endpoints.ListWorkTrends,
+	}))
+	mux.Handle("/contract-provisioning", methodDispatch(map[string]http.Handler{
+		http.MethodPost: endpoints.ProvisionContract,
 	}))
 	// 上記以外のすべてのパスの受け皿（"/" は末尾スラッシュのため部分木として
 	// 全パスにマッチするが、より具体的な登録済みパターンが優先されるため

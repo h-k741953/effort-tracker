@@ -57,12 +57,13 @@ resource "aws_cloudwatch_log_group" "domain_api" {
 }
 
 resource "aws_lambda_function" "domain_api" {
-  function_name = local.domain_api_function_name
-  role          = aws_iam_role.domain_api.arn
-  runtime       = "provided.al2023"
-  handler       = "bootstrap"
-  filename      = var.domain_api_lambda_artifact_path
-  timeout       = 5 # AC-4-10・10-4-ac: 既定の 3 秒に任せず明示する
+  function_name    = local.domain_api_function_name
+  role             = aws_iam_role.domain_api.arn
+  runtime          = "provided.al2023"
+  handler          = "bootstrap"
+  filename         = var.domain_api_lambda_artifact_path
+  source_code_hash = filebase64sha256(var.domain_api_lambda_artifact_path)
+  timeout          = 5 # AC-4-10・10-4-ac: 既定の 3 秒に任せず明示する
 
   reserved_concurrent_executions = 5 # docs/rules/cost-guardrails.md
 

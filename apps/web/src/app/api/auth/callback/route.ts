@@ -4,12 +4,15 @@
 // src/lib/cognito-oidc.ts の CALLBACK_PATH と揃える。
 //
 // AC-11-11: 処理は src/lib/ 側にあり、ここは薄い配線である。
-import { handleSignInCallback } from "@/lib/auth-handlers";
+import { handleSignInCallback } from "@/lib/auth-callback-handler";
+import { createLambdaClient } from "@/lib/lambda-client";
 import { withRequestRateLimit } from "@/lib/rate-limit";
+
+const lambdaClient = createLambdaClient();
 
 export async function GET(request: Request): Promise<Response> {
   const now = new Date();
   return withRequestRateLimit(request.headers, now, () =>
-    handleSignInCallback(request, { now }),
+    handleSignInCallback(request, { now, lambdaClient }),
   );
 }

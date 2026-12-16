@@ -17,12 +17,11 @@ import { generateKeyPairSync, sign as cryptoSign, createHmac } from "node:crypto
 // **受理側と対で検査する**（7-d） —— 失敗側だけを検査すると、常に失敗を返す
 // 実装が緑になる（AC-8-5 と同じ理由）。
 import type { Environment } from "./auth-config";
-import {
-  handleRoleSwitch,
-  handleSignInCallback,
-  handleSignInStart,
-} from "./auth-handlers";
+import { handleSignInCallback } from "./auth-callback-handler";
+import { handleRoleSwitch, handleSignInStart } from "./auth-handlers";
 import type { Jwk, PublicKeyResolver } from "./jwt-verifier";
+import type { DomainApiRequest } from "./lambda-client";
+import { fakeClient } from "../test-support/bff-wiring-handlers";
 import type { Role } from "./role-cookie";
 import { ROLE_COOKIE_NAME } from "./role-cookie";
 import {
@@ -182,7 +181,15 @@ async function fakeTokenEndpoint(
   return tokenEndpointResponse();
 }
 
+// engineer-contract-provisioning.md AC-7-3: サインインの戻りの処理は lambda-client を
+// 引数で受ける（必須）。手書きの Fake で受け、7-g（構成の欠落では呼ばれない）と対の 7-d
+// （構成がそろえば1回呼ばれる）がこの記録を読む。
+let provisioningClient = fakeClient();
+let provisioningCalls: DomainApiRequest[] = provisioningClient.calls;
+
 beforeEach(() => {
+  provisioningClient = fakeClient();
+  provisioningCalls = provisioningClient.calls;
   tokenRequests = [];
   tokenEndpointResponse = () => jsonResponse({ id_token: buildIdToken() });
   globalThis.fetch = fakeTokenEndpoint as unknown as typeof fetch;
@@ -331,11 +338,14 @@ describe("7-a〜7-c: サインインの戻り（構成欠落時。7-5 / 7-6 が�
         now: NOW,
         environment: withMissingVar(missing, mode),
         publicKeyResolver: fakePublicKeySource,
+        lambdaClient: provisioningClient.client,
       });
 
       // 7-a (7-7 (ii)): コード交換へ進まず、セッション Cookie を発行しない。
       expect(tokenRequests).toHaveLength(0);
       expect(establishedSession(response)).toBe(false);
+      // engineer-contract-provisioning.md 7-g: 従来から読む構成の欠落では E-10 を呼ばない（従来どおり 5xx）。
+      expect(provisioningCalls).toHaveLength(0);
 
       // 7-b / 7-c
       await assertMisconfiguredResponseShape(response);
@@ -386,11 +396,14 @@ describe("7-d: サインインの戻り（構成がそろっている）", () =>
       now: NOW,
       environment: FULL_ENVIRONMENT,
       publicKeyResolver: fakePublicKeySource,
+      lambdaClient: provisioningClient.client,
     });
 
     expect(tokenRequests).toHaveLength(1);
     expect(establishedSession(response)).toBe(true);
     expect(response.status).not.toBeGreaterThanOrEqual(500);
+    // engineer-contract-provisioning.md 7-g の対: 構成がそろえば E-10 がちょうど1回呼ばれる。
+    expect(provisioningCalls).toHaveLength(1);
   });
 });
 

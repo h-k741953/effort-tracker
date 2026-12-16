@@ -59,12 +59,13 @@ resource "aws_cloudwatch_log_group" "demo_data_reset" {
 }
 
 resource "aws_lambda_function" "demo_data_reset" {
-  function_name = local.demo_data_reset_function_name
-  role          = aws_iam_role.demo_data_reset.arn
-  runtime       = "provided.al2023"
-  handler       = "bootstrap"
-  filename      = var.demo_data_reset_lambda_artifact_path
-  timeout       = 60 # AC-12-12: 既定の 3 秒に任せず明示する
+  function_name    = local.demo_data_reset_function_name
+  role             = aws_iam_role.demo_data_reset.arn
+  runtime          = "provided.al2023"
+  handler          = "bootstrap"
+  filename         = var.demo_data_reset_lambda_artifact_path
+  source_code_hash = filebase64sha256(var.demo_data_reset_lambda_artifact_path)
+  timeout          = 60 # AC-12-12: 既定の 3 秒に任せず明示する
 
   reserved_concurrent_executions = 1 # docs/rules/cost-guardrails.md（遮断 Lambda と同じ1）
 

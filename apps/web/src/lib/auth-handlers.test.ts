@@ -18,8 +18,11 @@ import {
 // AC-8-4 / AC-4-4: 鍵とトークンはテスト内で組み立て、固定値は明らかにダミーと
 //   読める形にする（実在しそうな URL を書かない＝example.test 系）。
 import type { Environment } from "./auth-config";
-import { handleSignInCallback, handleSignInStart } from "./auth-handlers";
+import { handleSignInCallback } from "./auth-callback-handler";
+import { handleSignInStart } from "./auth-handlers";
 import type { Jwk, PublicKeyResolver } from "./jwt-verifier";
+import type { DomainApiRequest } from "./lambda-client";
+import { fakeClient } from "../test-support/bff-wiring-handlers";
 import {
   OAUTH_CODE_VERIFIER_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
@@ -47,6 +50,8 @@ const ENVIRONMENT: Environment = {
   COGNITO_CLIENT_ID: CLIENT_ID,
   COGNITO_DOMAIN_PREFIX: "effort-tracker-dummy",
   PUBLIC_ORIGIN,
+  // 7-2・7-d: 署名鍵が未設定なら E-10 を呼ばない。12-c は鍵が設定された構成を前提とする。
+  ROLE_COOKIE_SIGNING_KEY: "dummy-role-cookie-signing-key-0123456789",
 };
 
 /** 12-i: 要求が名乗る別のオリジン（構成側の公開オリジンとは異なる）。 */
@@ -125,6 +130,12 @@ interface RecordedTokenRequest {
 }
 
 let tokenRequests: RecordedTokenRequest[] = [];
+
+// engineer-contract-provisioning.md AC-7-3: サインインの戻りの処理は lambda-client を
+// 引数で受ける（必須）。手書きの Fake で受け、外部へ通信しない。7-f（拒否側の入力では
+// Fake が呼ばれない）と、対になる 12-c（受理側では1回呼ばれる）がこの記録を読む。
+let provisioningCalls: DomainApiRequest[] = [];
+let provisioningClient = fakeClient();
 /** 交換の応答を差し替える（既定は成功して正当な ID トークンを返す）。 */
 let tokenEndpointResponse: () => Response = () =>
   jsonResponse({ id_token: buildIdToken() });
@@ -149,6 +160,8 @@ async function fakeTokenEndpoint(
 }
 
 beforeEach(() => {
+  provisioningClient = fakeClient();
+  provisioningCalls = provisioningClient.calls;
   tokenRequests = [];
   tokenEndpointResponse = () => jsonResponse({ id_token: buildIdToken() });
   globalThis.fetch = fakeTokenEndpoint as unknown as typeof fetch;
@@ -249,6 +262,7 @@ function runCallback(
     now: NOW,
     environment,
     publicKeyResolver: fakePublicKeySource,
+    lambdaClient: provisioningClient.client,
   });
 }
 
@@ -376,6 +390,9 @@ describe("12-c: 戻り（受理側）", () => {
     expect(tokenRequests[0].body.get("code")).toBe(AUTHORIZATION_CODE);
     // 受理側が実際に成立していること（拒否側の検査を空虚にしない）。
     expect(establishedSession(response)).toBe(true);
+    // engineer-contract-provisioning.md 7-f の対: 受理側では E-10 がちょうど1回呼ばれる
+    // （拒否側で「呼ばない」ことが、常に呼ばない実装でも緑になる形にしない）。
+    expect(provisioningCalls).toHaveLength(1);
   });
 });
 
@@ -424,6 +441,8 @@ describe("12-d / 12-e / 12-f: 戻り（拒否側）", () => {
 
       expect(tokenRequests).toHaveLength(0);
       expect(establishedSession(response)).toBe(false);
+      // engineer-contract-provisioning.md 7-f: 拒否した経路では E-10 を呼ばない。
+      expect(provisioningCalls).toHaveLength(0);
     },
   );
 });
@@ -454,6 +473,8 @@ describe("12-g: 交換は成立したが、得たトークンが AC-2 の検証�
     expect(establishedSession(response)).toBe(false);
     // 3-4 (ii): 検証に失敗した状態を次の要求へ持ち越さない。
     expect(isDiscarded(response, SESSION_COOKIE_NAME)).toBe(true);
+    // engineer-contract-provisioning.md 7-f: トークンの検証を通らなかった経路では E-10 を呼ばない。
+    expect(provisioningCalls).toHaveLength(0);
   });
 });
 

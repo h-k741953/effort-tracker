@@ -724,3 +724,41 @@ describe("AC-6-9・7-2・7-e: E-8・E-9 のクエリ（engineerId → yearMonth 
     expect([...params.keys()]).toEqual(["engineerId", "yearMonth"]);
   });
 });
+
+// --- AC-6-11: E-10（契約の用意）の送り方（2026-10-29 追加） ----------------------
+//
+// 出所: docs/specs/bff-wiring.md AC-6-11 の検査（Vitest）(i)(ii)、
+// docs/specs/engineer-contract-provisioning.md AC-2-2・AC-7-3、
+// docs/specs/domain-api-http-contract.md AC-14-1・14-2。
+// E-10 は POST /contract-provisioning。本文なし・クエリなしで、操作者ヘッダ（AC-4）を付けて送る。
+
+describe("AC-6-11: E-10 は POST /contract-provisioning へ、本文なし・クエリなしで送る", () => {
+  const roles = ["Engineer", "Approver"] as const;
+
+  it.each(roles)("(i) %s: メソッドが POST、パスが /contract-provisioning、クエリが空、本文が無い（または長さ 0）、操作者ヘッダが与えた値である", async (role) => {
+    const { send, sent } = recordingSend(() => jsonResponse(200, {}));
+
+    await testClient({ send }).call({ endpoint: "E-10", actor: { id: "user-a", role } });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].init.method).toBe("POST");
+    const url = new URL(sent[0].url);
+    expect(url.pathname).toBe("/contract-provisioning");
+    expect(url.search).toBe("");
+    expect(sent[0].init.body === undefined || sent[0].init.body.length === 0).toBe(true);
+    expect(headerOf(sent[0].init.headers, "x-actor-id")).toBe("user-a");
+    expect(headerOf(sent[0].init.headers, "x-actor-role")).toBe(role);
+  });
+
+  it("(ii) 送った要求が SigV4 の Authorization を持ち、SignedHeaders が x-actor-id・x-actor-role を含む（2-d と同じ）", async () => {
+    const { send, sent } = recordingSend(() => jsonResponse(200, {}));
+
+    await testClient({ send }).call({ endpoint: "E-10", actor: { id: "user-a", role: "Engineer" } });
+
+    const authorization = authorizationOf(sent[0].init.headers);
+    expect(authorization).toMatch(/^AWS4-HMAC-SHA256 /);
+    const names = signedHeaderNames(authorization);
+    expect(names).toContain("x-actor-id");
+    expect(names).toContain("x-actor-role");
+  });
+});
