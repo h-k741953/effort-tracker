@@ -127,3 +127,33 @@ run "explicit_null_is_rejected" {
     var.aws_account_id,
   ]
 }
+
+# --- AC-10-4-ag (7): ARN の形の値 -----------------------------------------------
+# ARN を受け入れる検証（arn: で始まる値を通す分岐、ARN からアカウント ID の部分を取り出してから形を見る検証）を落とす。
+# 値はダミーであり、アカウント ID の部分は全桁 0 のダミー（AC-3-6）。
+run "arn_form_is_rejected" {
+  command = plan
+
+  variables {
+    aws_account_id = "arn:aws:iam::000000000000:root"
+  }
+
+  expect_failures = [
+    var.aws_account_id,
+  ]
+}
+
+# --- AC-10-4-ag (8): アカウントの別名の形の値 -----------------------------------------------
+# 英字の別名を受け入れる検証（英小文字とハイフンからなる値を通す分岐）を落とす。
+# 値はダミーであり、実在の別名ではない（AC-3-6）。
+run "account_alias_form_is_rejected" {
+  command = plan
+
+  variables {
+    aws_account_id = "dummy-account-alias"
+  }
+
+  expect_failures = [
+    var.aws_account_id,
+  ]
+}
