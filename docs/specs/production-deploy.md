@@ -52,6 +52,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 | P-12 | Scheduler 用ロールの信頼ポリシーの `aws:SourceArn` が、Scheduler が渡す値と一致することは確かめていない。確かめる先は AWS の公開文書である | `demo-data-reset.md` AC-13-16 |
 | P-13 | デプロイから初回のリセットが成功するまで、E-8 は 500 を返しうる（事実の限界） | `demo-data-reset.md` AC-13-13 |
 | P-14 | 本番デプロイは、`workmonth-implementation-design.md` AC-10-20 ③ の手段が入った後に行う | `demo-data-reset.md` P-17 |
+| P-15 | `infra/terraform`・`infra/bootstrap` のどちらも、許すアカウント ID を既定値を持たない変数で受け取る。値を与えずに plan（apply を含む）すると止まり、資格情報のアカウントが与えた値と一致しないときも止まる。値はコミットされるファイルに置かない。値を与えるファイルの置き場所と与え方は未定であり、人間が決めたときは本手順書が持つ | `infra-terraform.md` AC-3-5〜3-7・D-29 |
 
 ---
 
@@ -94,12 +95,12 @@ flowchart TD
 | I-0 | 前提が満たされていることを確かめる（AC-10-20 ③ の手段が入っている） | `demo-data-reset.md` P-17 | — |
 | I-1 | デモの契約以外の契約の行が無いことを確かめる | `demo-data-reset.md` AC-3-6 | 人（Neon） |
 | I-2 | DDL の型が既存のテーブルと合うことを確かめる | `demo-data-reset.md` AC-3-6-a | 人（Neon） |
-| I-3 | tfstate のバケットを `infra/bootstrap` で作り、本体の backend の設定を与えて初期化する | `infra-terraform.md` D-11・AC-2-4・AC-2-5 | 外・短期 |
+| I-3 | tfstate のバケットを `infra/bootstrap` で作り、本体の backend の設定を与えて初期化する | `infra-terraform.md` D-11・AC-2-4・AC-2-5・AC-3-5〜3-7 | 外・短期 |
 | I-4 | SSM パラメータに接続文字列の値を投入する | `infra-terraform.md`「運用手順 — SSM パラメータの値の投入」節 | 外・短期 |
 | I-5 | 4本の Lambda の成果物を作る（`build-lambda-*` の4つ） | `infra-terraform.md` AC-4-11 ⑦・AC-9、`demo-data-reset.md` AC-12-7、`bff-ssr-artifact-and-static-assets.md` AC-3 | 人（ターゲットは devcontainer の中で成功する＝`bff-ssr-artifact-and-static-assets.md` AC-3-11） |
-| I-6 | 1回目の apply をする（サインインの戻り先と公開オリジンに仮の値を与える） | D-2、`cognito-auth-infra.md` AC-5-3・AC-8-9、`infra-terraform.md` AC-7-8 ⑩・12-10 | 外・短期（デプロイロールとは別の資格情報） |
+| I-6 | 1回目の apply をする（サインインの戻り先と公開オリジンに仮の値を与える） | D-2、`cognito-auth-infra.md` AC-5-3・AC-8-9、`infra-terraform.md` AC-7-8 ⑩・12-10・AC-3-5〜3-7 | 外・短期（デプロイロールとは別の資格情報） |
 | I-7 | I-5 と同じビルドの静的アセットを、I-6 が作ったバケットへ載せる（`sync-static-assets`） | `bff-ssr-artifact-and-static-assets.md` AC-4・D-11・D-12 | 外・短期 |
-| I-8 | 2回目の apply をする（CloudFront の既定ドメインの実値を与える） | D-2・D-8、`cognito-auth-infra.md` P-7・AC-5-3・AC-8-9、`bff-ssr-artifact-and-static-assets.md` D-11 ② | 外・短期（I-6 と同じ扱い） |
+| I-8 | 2回目の apply をする（CloudFront の既定ドメインの実値を与える） | D-2・D-8、`cognito-auth-infra.md` P-7・AC-5-3・AC-8-9、`bff-ssr-artifact-and-static-assets.md` D-11 ②、`infra-terraform.md` AC-3-5〜3-7 | 外・短期（I-6 と同じ扱い） |
 | I-9 | リセット用 Lambda を手で1回起動し、成功をログで確かめる | `demo-data-reset.md` AC-3-6-b・AC-12-1、D-4・D-7 | 外・短期 |
 | I-10 | README にデモ URL を載せる（I-9 の成功を確かめた後に限る） | D-6、`demo-data-reset.md` AC-13-13 | — |
 | I-C | （apply の前後どちらでもよい）Scheduler 用ロールの `aws:SourceArn` の値を AWS の公開文書で確かめる | `demo-data-reset.md` AC-13-16、D-5 | 人（公開文書） |
@@ -115,7 +116,7 @@ flowchart TD
 |---|---|---|---|
 | N-1 | 4本の Lambda の成果物を作る（変更が1本に限られる場合も4本） | `infra-terraform.md` AC-4-11 ⑦・12-46 ③、`bff-ssr-artifact-and-static-assets.md` AC-3 | 人（I-5 と同じ） |
 | N-2 | N-1 と同じビルドの静的アセットを載せる（apply より先） | `bff-ssr-artifact-and-static-assets.md` D-11 ②・AC-4・AC-3-7 | 外・短期 |
-| N-3 | apply をする | `infra-terraform.md` AC-1-5 | 外・短期。差分が P-9 の対象に及ぶときはデプロイロールとは別の資格情報（`infra-terraform.md` AC-7-8 ⑩・12-10） |
+| N-3 | apply をする | `infra-terraform.md` AC-1-5・AC-3-5〜3-7 | 外・短期。差分が P-9 の対象に及ぶときはデプロイロールとは別の資格情報（`infra-terraform.md` AC-7-8 ⑩・12-10） |
 
 - 接続文字列の値を差し替えるときは、apply と別に、`infra-terraform.md`「運用手順 — SSM パラメータの値の投入」節の経路で行う
 - I-0〜I-4・I-6〜I-10・I-C は初回に限る手順であり、2回目以降は行わない（リセット用 Lambda の手での起動は初回デプロイの直後に限る＝`demo-data-reset.md` AC-12-1）
