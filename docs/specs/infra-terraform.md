@@ -667,7 +667,7 @@ Issue #8 の本文は起票時点で「S3 + DynamoDB lock」を書いている�
 - `docs/adr/0003-lambda-function-url-iam-auth.md`: Function URL の IAM 認証と多層防御
 - `docs/adr/0013-aws-native-hosting-over-vercel.md`: ホスティング構成・CloudFront の従量リスク・OpenNext（**BFF・SSR を Node ランタイムで動かすこと**＝D-16 の根拠）
 - `docs/adr/0014-execution-role-over-vercel-oidc.md`: 実行ロールで呼ぶ・権限最小化
-- `docs/adr/0027-invoke-function-permission-via-function-url-only.md`（提案中）: Function URL の呼び出しに要る `lambda:InvokeFunction` を、Function URL 経由に限って足す。ADR 0003・0014 を置き換えず、延長する（D-30・AC-4-12・AC-7-1・AC-7-8 ⑧ (ii)・10-4-ah・10-4-ai・12-50。**2026-12-17 追加（#214）**）
+- `docs/adr/0027-invoke-function-permission-via-function-url-only.md`（承認済み）: Function URL の呼び出しに要る `lambda:InvokeFunction` を、Function URL 経由に限って足す。ADR 0003・0014 を置き換えず、延長する（D-30・AC-4-12・AC-7-1・AC-7-8 ⑧ (ii)・10-4-ah・10-4-ai・12-50。**2026-12-17 追加（#214）**）
 - `docs/adr/0024-narrow-deploy-role-iam-with-self-protection.md`（承認済み）: デプロイロールの IAM の権限を Action と Resource の単位で狭め、自身と凍結ポリシーへの書き込みを拒む（D-15 の 2026-11-10・2026-11-11 追記・AC-7-8 の 2026-11-10 追記・10-4-o・12-10・12-29・12-39〜12-41）
 - `docs/adr/0026-permissions-boundary-and-guardrail-self-protection.md`（承認済み）: デプロイロールが作るロールに permissions boundary を課し、Budget 系のリソースと boundary を自己保護の対象に加える。ADR 0024 を置き換えず、その決定4 を延長する。ただし ADR 0024 決定3 の `iam:PassRole` の渡し先から `budgets.amazonaws.com` を外す（ADR 0026 決定4 の②＝旧 Q-19 = (a)。AC-7-8 ⑪）。これも延長の範囲で改めるものとし、ADR 0024 の本文とステータスは変えない（2026-11-30 に人間が決定）（D-15 の 2026-11-27 追記①〜⑦と 2026-11-30 追記①〜④と 2026-12-01 追記①・AC-5-3 と AC-7-8 の 2026-11-27 追記・AC-7-8 の 2026-11-30 追記（⑪）・10-4-o (13)〜(17) と 2026-11-30 追記・10-4-u の 2026-11-27 追記と 2026-11-30 追記・10-4-ad・10-4-ae・12-10・12-39・12-40・12-41・12-44・12-45）
 - `docs/adr/0009-branch-protection-via-ruleset.md`: GitHub provider による codify を #8 のスコープ外とした判断（非スコープ）
