@@ -10,7 +10,11 @@ resource "aws_iam_role" "bff_ssr" {
   permissions_boundary = aws_iam_policy.permissions_boundary.arn
 }
 
-# AC-7-1: lambda:InvokeFunctionUrl はドメイン API の当該関数のみに限定する。
+# AC-7-1・ADR 0027: ドメイン API を呼ぶ権限は次の2つに限り、どちらも
+# Resource をドメイン API の当該関数のみとする。
+#   (i)  lambda:InvokeFunctionUrl（条件なし。Statement[0] に置く）
+#   (ii) lambda:InvokeFunction（別の文。Function URL 経由の呼び出しに限る条件付き。
+#        Invoke API で直接呼ぶ経路を開くものではない）
 resource "aws_iam_role_policy" "bff_ssr_invoke_domain_api" {
   name = "invoke-domain-api-function-url"
   role = aws_iam_role.bff_ssr.id
@@ -22,6 +26,16 @@ resource "aws_iam_role_policy" "bff_ssr_invoke_domain_api" {
         Effect   = "Allow"
         Action   = "lambda:InvokeFunctionUrl"
         Resource = aws_lambda_function.domain_api.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = "lambda:InvokeFunction"
+        Resource = aws_lambda_function.domain_api.arn
+        Condition = {
+          Bool = {
+            "lambda:InvokedViaFunctionUrl" = "true"
+          }
+        }
       }
     ]
   })
@@ -110,4 +124,17 @@ resource "aws_lambda_permission" "bff_ssr_cloudfront" {
   principal              = "cloudfront.amazonaws.com"
   source_arn             = aws_cloudfront_distribution.main.arn
   function_url_auth_type = "AWS_IAM"
+}
+
+# AC-4-12 (ii)・ADR 0027: Function URL 経由の呼び出しには InvokeFunctionUrl に
+# 加えて InvokeFunction の許可も要る。invoked_via_function_url = true により
+# Function URL 経由に限る（外すと Invoke API での直接呼び出しを許してしまう）。
+# function_url_auth_type は AC-4-12 により構成に任せ、書かない。
+resource "aws_lambda_permission" "bff_ssr_cloudfront_invoke_function" {
+  statement_id             = "AllowCloudFrontOACInvokeFunction"
+  action                   = "lambda:InvokeFunction"
+  function_name            = aws_lambda_function.bff_ssr.function_name
+  principal                = "cloudfront.amazonaws.com"
+  source_arn               = aws_cloudfront_distribution.main.arn
+  invoked_via_function_url = true
 }
