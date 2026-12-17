@@ -5,6 +5,12 @@
 
 mock_provider "aws" {}
 
+variables {
+  # aws_account_id のダミー値。12桁の 0 は作り物であり、実在のアカウント ID ではない
+  # （AC-3-6・AC-3-9）。10-4-ag の検証（12桁の数字）を通る形にしてある。
+  aws_account_id = "000000000000"
+}
+
 # --- AC-2-3: state バケットの保護 -------------------------------------------
 run "state_bucket_blocks_all_public_access_and_has_versioning_and_encryption" {
   command = plan
