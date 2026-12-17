@@ -86,7 +86,7 @@ run "bff_ssr_role_invoke_function_is_conditioned_on_function_url" {
   #     Condition を持たない（AC-7-1 (i)・(ii) の文の置き方）。
   assert {
     condition = (
-      try(tolist(jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Action), [jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Action]) == ["lambda:InvokeFunctionUrl"]
+      [for a in try(tolist(jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Action), [jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Action]) : a] == ["lambda:InvokeFunctionUrl"]
       && try(jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Condition, null) == null
     )
     error_message = "ドメイン API を呼ぶためのポリシーの最初の文（Statement[0]）は、Action が lambda:InvokeFunctionUrl の1つだけで、Condition を持ってはならない。lambda:InvokeFunction は別の文に置く（AC-7-1 (i)(ii)・10-4-ah (4)）"
@@ -96,7 +96,7 @@ run "bff_ssr_role_invoke_function_is_conditioned_on_function_url" {
   assert {
     condition = alltrue([
       for s in jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement :
-      try(tolist(s.Resource), [s.Resource]) == [aws_lambda_function.domain_api.arn]
+      [for r in try(tolist(s.Resource), [s.Resource]) : r] == [aws_lambda_function.domain_api.arn]
       if s.Effect == "Allow"
     ])
     error_message = "ドメイン API を呼ぶためのポリシーの Effect = Allow の文は、いずれも Resource がドメイン API の当該関数 ARN の1つだけでなければならない。\"*\" を許さない（AC-7-1・10-4-ah (5)）"
