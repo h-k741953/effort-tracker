@@ -23,6 +23,8 @@ credentials
 **/.terraform/*
 *.tfstate
 *.tfstate.*
+# plan ファイル（terraform plan -out）は変数・リソース属性の実値を平文で含みうる
+*.tfplan
 crash.log
 crash.*.log
 *.tfvars
