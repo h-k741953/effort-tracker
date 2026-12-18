@@ -191,7 +191,7 @@ flowchart TD
 - `docs/specs/infra-terraform.md` — D-11・AC-2-4・AC-2-5（state バケット）、「運用手順 — SSM パラメータの値の投入」節、AC-1-5、AC-4-11 ⑦・D-28、AC-7-8 ⑩・12-10、12-46
 - `docs/specs/bff-ssr-artifact-and-static-assets.md` — D-5・D-11・D-12、AC-3、AC-4（AC-4-9）、AC-7-8
 - `docs/specs/demo-data-reset.md` — P-17、AC-3-6・AC-3-6-a・AC-3-6-b、AC-12-1・AC-12-7、AC-13-13・AC-13-16
-- `docs/specs/cognito-auth-infra.md` — P-7・AC-5-3・AC-8-9、AC-4-1〜4-3・AC-4-7・11-17（Google の OAuth クライアントとリダイレクト URI。I-5-a・I-6-a・G-1〜G-4）、AC-8-7・11-6・11-12（シークレットの入れ替え。K-1〜K-2）
+- `docs/specs/cognito-auth-infra.md` — P-7・AC-5-3・AC-8-9、AC-4-1〜4-3（Google の OAuth クライアントとクライアントシークレット。I-5-a。AC-4-2・AC-4-3 は G-2 も）、AC-4-7・11-17（リダイレクト URI の登録。I-6-a）、AC-8-7（署名鍵。K-1）、11-12（K-1、署名鍵・Google のクライアントシークレットの両方の注記）、11-6（Google のクライアントシークレットの注記）
 - ADR 0024（決定4）・ADR 0026（決定2）— 別の資格情報での apply
 - Issue #189 — 本手順書の決定の議論
 - Issue #217 — D-9・D-10 の決定の議論
