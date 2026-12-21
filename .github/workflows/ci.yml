@@ -254,7 +254,9 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Terraform: 整形チェック / 検証
-  # （infra/terraform に *.tf が無い間は make 側が SKIP を出す）
+  # （infra/terraform・infra/bootstrap の両方。make 側が実値ファイルから隔離して
+  #   terraform を呼ぶ＝docs/specs/infra-terraform.md AC-13。CI にだけある隔離の手順は
+  #   書かない＝13-6。*.tf が無い構成は make 側が SKIP を出す＝13-8）
   # ---------------------------------------------------------------------------
   terraform:
     name: Terraform (fmt / validate)
