@@ -387,7 +387,7 @@ sequenceDiagram
 | 決定 | **(b) 鍵の値を BFF・SSR Lambda の環境変数で渡す**（2026-09-01 / 人間）。**Q-B = (a)（署名済み Cookie）と Q-D = (a)（npm 依存は1本だけ）は変更しない** |
 | **緩めた範囲（限定）** | **`infra-terraform.md` AC-8-1 / D-12 が確立した型**（環境変数が持つのは SSM パラメータの**名前**だけであり、値の投入は人間が Terraform の外で行う）**から意図的に外れる**。**外れるのは署名鍵ただ1つに限り、他の機密へ広げない** —— 接続文字列・Google のクライアントシークレットは引き続き同型に従う（`cognito-auth-infra.md` AC-5-7）。**要求本文の持ち主は同仕様 AC-8-6 であり、ここへ書き写さない**（ADR 0004） |
 | **`docs/rules/security.md` は改訂しない** | **本決定は同規約の緩和ではない。** 同規約が禁じるのは **AWS の長期認証情報・静的アクセスキー**であり、**ブラウザ ↔ BFF の Cookie の署名鍵は元から対象外**である。位置づけは**規約違反の緩和ではなく、`infra-terraform.md` が確立した型からの限定的な逸脱**。**規約本文の改訂は本 Issue の非スコープ**（要ると判断したら停止して人間へ上げる） |
-| 鍵そのものの扱い | **Terraform 変数で受け取り、`terraform.tfvars`（`.gitignore` 済み）から与える。`sensitive = true`、既定値を持たせない。構成にも `docs/` にもテストにも実値を書かない**（`.tftest.hcl` は明らかなダミー値）。**必須変数が増えるため既存の全 `.tftest.hcl` へダミー値を与える** —— 条件の持ち主は `cognito-auth-infra.md` AC-8-7 と、既にそれを定めていた同 AC-1-5 / AC-1-6 / AC-4-3 / AC-9-q である |
+| 鍵そのものの扱い | **Terraform 変数で受け取り、作業ツリーの外の変数ファイル（ADR 0028・`production-deploy.md` D-11。2026-12-21 改訂、#218。改訂前は `terraform.tfvars`（`.gitignore` 済み））から与える。`sensitive = true`、既定値を持たせない。構成にも `docs/` にもテストにも実値を書かない**（`.tftest.hcl` は明らかなダミー値）。**必須変数が増えるため既存の全 `.tftest.hcl` へダミー値を与える** —— 条件の持ち主は `cognito-auth-infra.md` AC-8-7 と、既にそれを定めていた同 AC-1-5 / AC-1-6 / AC-4-3 / AC-9-q である |
 | 限界 | **鍵は tfstate と Lambda の環境変数の双方に残る。ローテーションの手段を本 Issue では持たない。** **本文の持ち主は `cognito-auth-infra.md` AC-11-12**（本仕様 10-13 は参照するだけ） |
 | 反映先 | 本仕様 AC-5-5 (viii) / AC-4-1 / AC-7-5 / AC-8-5 / AC-11-2 (iii) / 10-13、`cognito-auth-infra.md` AC-8-2 / AC-8-6 / AC-8-7 / AC-5-7 / AC-9-n / AC-9-r / AC-11-12 |
 
