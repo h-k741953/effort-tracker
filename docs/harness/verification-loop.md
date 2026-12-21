@@ -89,7 +89,7 @@ hook 本体・fixture・CI が使うのは実 `/usr/bin/grep` である。**し�
 **`.gitignore` が保証するのは「コミットされない」ことだけであり、「読まれない」ことも「出力されない」ことも保証しない。** 検査とエージェントのセッションは作業ツリー全体を見る。そこで次の二重の防御を取る（決定は ADR 0028）。
 
 - **置き場所** — 本番の実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・`.terraform`・bootstrap の state）は作業ツリーの外に置く。置き場所と渡し方は `docs/specs/production-deploy.md` D-11 が持つ
-- **検査の隔離** — `lint-tf`・`test-tf` は実値を読まず、出力しない形で動く（fmt の `-diff` を外す・一時の TF_DATA_DIR・`TF_VAR_*`・`TF_CLI_ARGS`・`TF_CLI_ARGS_<名前>` を除く・自動で読み込まれる変数ファイルがあれば中身を出さずに失敗する）。受け入れ条件は `docs/specs/infra-terraform.md` AC-13 が持ち、ここへ書き写さない。別の task Issue で実装する
+- **検査の隔離** — `lint-tf`・`test-tf` は実値を読まず、出力しない形で動く（fmt の `-diff` を外す・一時の TF_DATA_DIR・`TF_VAR_*`・`TF_CLI_ARGS`・`TF_CLI_ARGS_<名前>` を除く・自動で読み込まれる変数ファイルがあれば中身を出さずに失敗する）。受け入れ条件は `docs/specs/infra-terraform.md` AC-13 が持ち、ここへ書き写さない。実体は `Makefile` の `lint-tf`・`test-tf`、検査は偽の terraform を差し込む fixture `.github/scripts/test-tf-isolation.sh`（`make test-scripts` に含む。CI では `scripts` ジョブが回す）
 - **`scan-secrets` は変えない** — `gitleaks dir .` は無視ファイルも走査する。作業ツリーへ置き間違えた実値の検出器として残す。`--redact` により値は出力されない。走査の対象を狭めることは検査の弱体化に当たる（ADR 0010 §A。`docs/specs/infra-terraform.md` 11-38）
 
 > **作業ツリーに実値ファイルを置いたまま検査が赤になったら、隔離や走査の対象を外して通さない。** 解くのは、実値ファイルを作業ツリーの外へ移すことである。置き場所の遵守そのものは機械検査されない（`docs/specs/infra-terraform.md` 12-51）。
