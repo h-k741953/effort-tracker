@@ -6,10 +6,10 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 
 **実値を書かない**（`docs/rules/security.md`）。アカウント ID・URL・ドメイン・バケット名・パラメータ名の実値・ARN を本手順書に書かない。人が使う資格情報の正体（どの主体か）も docs に記録が無いため決めず、「短期の資格情報」とだけ書く。
 
-- **状態**: 決定済み。D-1〜D-6 は 2026-12-08 に人間が #189 で決定した（AskUserQuestion の明示選択。オーケストレーター経由で受領）。D-7・D-8 は仕様工程の定めである。2026-12-08 に人間が、D-7・D-8 を「このままでよい」と承認した（AskUserQuestion の明示選択）。D-9・D-10 は 2026-12-18 に人間が #217 で決定した（AskUserQuestion の明示選択。オーケストレーター経由で受領）
-- **日付**: 2026-12-08（仕様工程が起草し、同日の人間の決定を反映した）。**2026-12-18 改訂（#217）**: 初回デプロイに I-5-a・I-6-a を足し、「手順 — シークレットの入れ替え」節を起こした（D-9・D-10）
-- **決定者**: D-1〜D-6・D-9・D-10 は人間。D-7・D-8 は仕様工程が定め、2026-12-08 に人間が承認した（AskUserQuestion の明示選択で「このままでよい」を選んだ）。手順の番号・1行の名前の字面は仕様工程の定めであり、人間の決定ではない（覆すのに人間の承認は要らないが、仕様の改訂として扱う）
-- **前提 ADR**: 0013（ホスティング）／0022（リセット用 Lambda）／0024・0026（デプロイロールの自己保護と、別の資格情報での apply）／0025（Issue と docs の責務分界。正解は `docs/`）。本仕様のために ADR を起こさない
+- **状態**: 決定済み。D-1〜D-6 は 2026-12-08 に人間が #189 で決定した（AskUserQuestion の明示選択。オーケストレーター経由で受領）。D-7・D-8 は仕様工程の定めである。2026-12-08 に人間が、D-7・D-8 を「このままでよい」と承認した（AskUserQuestion の明示選択）。D-9・D-10 は 2026-12-18 に人間が #217 で決定した（AskUserQuestion の明示選択。オーケストレーター経由で受領）。D-11 は 2026-12-18 と 2026-12-21 に人間が #218 で決定した（AskUserQuestion の明示選択。オーケストレーター経由で受領）
+- **日付**: 2026-12-08（仕様工程が起草し、同日の人間の決定を反映した）。**2026-12-18 改訂（#217）**: 初回デプロイに I-5-a・I-6-a を足し、「手順 — シークレットの入れ替え」節を起こした（D-9・D-10）。**2026-12-21 改訂（#218）**: 手元の実値ファイルの置き場所と渡し方を決め（D-11）、「手元の実値ファイルの置き場所」節と「手順 — 手元の実値ファイルの移行（一度限り）」節を起こし、`terraform.tfvars` を前提にした手順の字面を改めた
+- **決定者**: D-1〜D-6・D-9〜D-11 は人間。D-7・D-8 は仕様工程が定め、2026-12-08 に人間が承認した（AskUserQuestion の明示選択で「このままでよい」を選んだ）。手順の番号・1行の名前の字面は仕様工程の定めであり、人間の決定ではない（覆すのに人間の承認は要らないが、仕様の改訂として扱う）
+- **前提 ADR**: 0013（ホスティング）／0022（リセット用 Lambda）／0024・0026（デプロイロールの自己保護と、別の資格情報での apply）／0025（Issue と docs の責務分界。正解は `docs/`）／0028（本番の実値ファイルを作業ツリーの外に置く。提案中）。#189 で本仕様を起こした時点では、本仕様のために ADR を起こさなかった。ADR 0028 は #218 の決定（D-11）のために起こしたものである
 
 ---
 
@@ -20,6 +20,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 - シークレット（ロール切替 Cookie の署名鍵・Google のクライアントシークレット）の入れ替えの手順の順番（「手順 — シークレットの入れ替え」節。D-10）
 - デプロイ後の確認のうち、`docs/` が持つもの（参照で含める。D-5）
 - README にデモ URL を載せる時期の順序（D-6）
+- 手元の実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・TF_DATA_DIR・bootstrap の state）の置き場所と渡し方（「手元の実値ファイルの置き場所」節。D-11）と、その一度限りの移行の手順の順番（「手順 — 手元の実値ファイルの移行（一度限り）」節）
 
 ### 非スコープ
 
@@ -43,7 +44,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 |---|---|---|
 | P-1 | `terraform apply` と静的アセットの同期は、人が devcontainer の外（自分の環境）で行う。CI でデプロイしない | `bff-ssr-artifact-and-static-assets.md` D-5・D-12、`infra-terraform.md` 非スコープ（本番への apply）・AC-1-5 |
 | P-2 | 長期の認証情報（静的なアクセスキー）を使わない | `docs/rules/security.md` |
-| P-3 | tfstate のバケットは本体の構成とは別のディレクトリ（`infra/bootstrap`）で、local state で作る。backend の設定ファイルはコミットしない | `infra-terraform.md` D-11・AC-2-4・AC-2-5 |
+| P-3 | tfstate のバケットは本体の構成とは別のディレクトリ（`infra/bootstrap`）で、local state で作る。backend の設定ファイルはコミットしない。**backend の設定ファイルと bootstrap の state の置き場所は作業ツリーの外とする**（本手順書 D-11。2026-12-21 改訂、#218） | `infra-terraform.md` D-11・AC-2-4・AC-2-5、ADR 0028 |
 | P-4 | SSM パラメータの値は、人が Terraform の外で、apply より前に投入する | `infra-terraform.md`「運用手順 — SSM パラメータの値の投入」節・D-12・AC-8-2・AC-8-5 |
 | P-5 | plan（apply を含む）の前に、4本の Lambda の成果物がすべて存在していなければならない。変更が1本に限られる場合も4本を先に作る | `infra-terraform.md` AC-4-11 ⑦・D-28 |
 | P-6 | 成果物を作る手段は Makefile のターゲットである。ドメイン API・CloudFront 遮断は `infra-terraform.md` AC-9、リセット用は `demo-data-reset.md` AC-12-7、BFF・SSR は `bff-ssr-artifact-and-static-assets.md` AC-3 が持つ。BFF・SSR の zip と静的アセットは同じ1回のビルドから出たものでなければならない | 左の各条文、`bff-ssr-artifact-and-static-assets.md` AC-3-7 |
@@ -55,7 +56,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 | P-12 | Scheduler 用ロールの信頼ポリシーの `aws:SourceArn` が、Scheduler が渡す値と一致することは確かめていない。確かめる先は AWS の公開文書である | `demo-data-reset.md` AC-13-16 |
 | P-13 | デプロイから初回のリセットが成功するまで、E-8 は 500 を返しうる（事実の限界） | `demo-data-reset.md` AC-13-13 |
 | P-14 | 本番デプロイは、`workmonth-implementation-design.md` AC-10-20 ③ の手段が入った後に行う | `demo-data-reset.md` P-17 |
-| P-15 | `infra/terraform`・`infra/bootstrap` のどちらも、許すアカウント ID を既定値を持たない変数で受け取る。値を与えずに plan（apply を含む）すると止まり、資格情報のアカウントが与えた値と一致しないときも止まる。値はコミットされるファイルに置かない。値を与えるファイルの置き場所と与え方は未定であり、人間が決めたときは本手順書が持つ | `infra-terraform.md` AC-3-5〜3-7・D-29 |
+| P-15 | `infra/terraform`・`infra/bootstrap` のどちらも、許すアカウント ID を既定値を持たない変数で受け取る。値を与えずに plan（apply を含む）すると止まり、資格情報のアカウントが与えた値と一致しないときも止まる。値はコミットされるファイルに置かない。値を与えるファイルの置き場所と与え方は、2026-12-21 に人間が決めた（#218）。作業ツリーの外の変数ファイルに置き、`-var-file` で与える（本手順書 D-11） | `infra-terraform.md` AC-3-5〜3-7・D-29、ADR 0028 |
 
 ---
 
@@ -71,8 +72,28 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 | D-6 | README にデモ URL を載せる時期 | **リセット用 Lambda の手での起動が成功したことをログで確かめるまで、README にデモ URL を載せない**（順序で防ぐ）。直接アクセスが残る限界は `demo-data-reset.md` AC-13-13 が既に記録している | **人間**（2026-12-08、#189） |
 | D-7 | 初回デプロイの直後の起動の時点 | D-2 により初回デプロイは2回の apply からなるため、`demo-data-reset.md` AC-3-6-b の「初回デプロイの直後」を、**2回目の apply の直後**と読む（初回デプロイが終わる時点） | 仕様工程の定め |
 | D-8 | 初回の2回の apply の間の成果物 | 2回目の apply には、1回目と同じビルドの成果物を使う。**別のビルドの成果物を使うときは、2回目の apply の前にそのビルドの静的アセットを載せ直す**（P-6 の「同じ1回のビルド」と P-7 の順序からの帰結であり、新しい要求ではない） | 仕様工程の定め |
-| D-9 | 初回デプロイの Google 側の手順 | ①**Google の OAuth クライアントを作り、クライアント ID とクライアントシークレットを `terraform.tfvars` に与える手順を、1回目の apply の前に置く**（I-5-a。根拠は `cognito-auth-infra.md` AC-4-2）。②**Google の OAuth クライアントの承認済みのリダイレクト URI を登録する手順を、1回目の apply と2回目の apply の間に置く**（I-6-a）。登録を求める条文は `cognito-auth-infra.md` AC-4-7 が持ち、本手順書は参照するだけである。③**登録の手順だけを置き、Google でのログインの確認は置かない**（D-5 は変えない） | **人間**（2026-12-18、#217） |
-| D-10 | シークレットの入れ替え | ①**`terraform.tfvars` の値を変えて apply し直す経路を、手作業の手順として書く。** これは `cognito-auth-infra.md` 11-12 の「ローテーションの仕組みを発明しない」に当たらない。11-12 は変えない。②**対象はロール切替 Cookie の署名鍵と Google のクライアントシークレットの2つとし、対象ごとに別の流れとして書く。** ③**Google のクライアントシークレットは、Google の OAuth クライアントに新しいシークレットを追加してから apply し、その後に古いシークレットを削除する順序で入れ替える**（古いシークレットの削除までを手順に含める）。④**本手順書に「手順 — シークレットの入れ替え」節を起こし、スコープに加える。入れ替えるきっかけ（定期か、漏えい時か）は定めない** | **人間**（2026-12-18、#217） |
+| D-9 | 初回デプロイの Google 側の手順 | ①**Google の OAuth クライアントを作り、クライアント ID とクライアントシークレットを `terraform.tfvars` に与える手順を、1回目の apply の前に置く**（I-5-a。根拠は `cognito-auth-infra.md` AC-4-2）。②**Google の OAuth クライアントの承認済みのリダイレクト URI を登録する手順を、1回目の apply と2回目の apply の間に置く**（I-6-a）。登録を求める条文は `cognito-auth-infra.md` AC-4-7 が持ち、本手順書は参照するだけである。③**登録の手順だけを置き、Google でのログインの確認は置かない**（D-5 は変えない）。**2026-12-21 改訂（#218）の注記**: ①の値を与えるファイルは、作業ツリーの外の変数ファイルとする（D-11）。本行の字面は 2026-12-18 の決定の記録として残す | **人間**（2026-12-18、#217） |
+| D-10 | シークレットの入れ替え | ①**`terraform.tfvars` の値を変えて apply し直す経路を、手作業の手順として書く。** これは `cognito-auth-infra.md` 11-12 の「ローテーションの仕組みを発明しない」に当たらない。11-12 は変えない。②**対象はロール切替 Cookie の署名鍵と Google のクライアントシークレットの2つとし、対象ごとに別の流れとして書く。** ③**Google のクライアントシークレットは、Google の OAuth クライアントに新しいシークレットを追加してから apply し、その後に古いシークレットを削除する順序で入れ替える**（古いシークレットの削除までを手順に含める）。④**本手順書に「手順 — シークレットの入れ替え」節を起こし、スコープに加える。入れ替えるきっかけ（定期か、漏えい時か）は定めない**。**2026-12-21 改訂（#218）の注記**: ①の値を変えるファイルは、作業ツリーの外の変数ファイルとする（D-11）。本行の字面は 2026-12-18 の決定の記録として残す | **人間**（2026-12-18、#217） |
+| D-11 | 手元の実値ファイルの置き場所と渡し方 | 2026-12-18 に人間が、#218 で、実値ファイルを作業ツリーの外へ移し、オプションと環境変数で渡すこと、手順書を改めることを決めた（検査を実値を表示しない形に硬くすることも同時に決めた。検査の側は `infra-terraform.md` D-31 が持つ）。2026-12-21 に人間が、起草の前の確認（ゲート1）で次の①〜③を決めた（Q の番号は起こしていない）。①**置き場所** —— ホストのホームの設定ディレクトリ（例: `$XDG_CONFIG_HOME/effort-tracker/`）の下に、`terraform/`（`infra/terraform` 用）と `bootstrap/`（`infra/bootstrap` 用）を分けて置く。**変数ファイルは、Terraform が自動で読み込まない名前（例: `prod.tfvars`）にする**。根拠の事実は、apply はホストで人が行うこと（P-1）、`.devcontainer/devcontainer.json` がホストのホームのディレクトリをマウントしていないため、そこは devcontainer からもその中のエージェントのセッションからも見えないこと、構成ごとに分けないと TF_DATA_DIR が混ざること、自動で読み込まれない名前なら誤って構成のディレクトリへ戻しても読み込まれないこと（自動の読み込みは `infra-terraform.md` 12-48 ④）である。②**bootstrap の state** —— `infra/bootstrap` に `backend "local"` を部分設定で置き、`-backend-config=path=<外>` で state を外へ渡す。local state であることは変えない（`infra-terraform.md` AC-2-4）。`.tf` の変更は別の task Issue の実装工程で行う。理由は、local state は TF_DATA_DIR ではなく構成のディレクトリに書かれるため、ほかのファイルを外へ移しても state が作業ツリーに残ることである。③**移行** —— 本手順書に移行の節を足す。`.terraform` は移さず、外の TF_DATA_DIR で `init -reconfigure -backend-config=<外>` をやり直す。**ファイルごとの渡し方の表と移行の手順の番号・字面は仕様工程の定めである**（「手元の実値ファイルの置き場所」節・「手順 — 手元の実値ファイルの移行（一度限り）」節） | **人間**（2026-12-18・2026-12-21、#218） |
+
+---
+
+## 手元の実値ファイルの置き場所
+
+D-11 の置き場所と、ファイルごとの渡し方である。**以下の手順で「外の変数ファイル」「外の backend 設定ファイル」「外の TF_DATA_DIR」「外の plan ファイル」と書くものは、この表の行を指す。** `<外>` は D-11 ①の設定ディレクトリ（例: `$XDG_CONFIG_HOME/effort-tracker`）を指す。**実在のパス・ファイル名を本手順書に書かない**（下の名前は例である）。
+
+| ファイル | 置き場所（例） | 渡し方 |
+|---|---|---|
+| 本体（`infra/terraform`）の変数ファイル | `<外>/terraform/prod.tfvars` | plan（apply を含む）に `-var-file=<パス>` |
+| 本体の backend 設定ファイル | `<外>/terraform/` の下 | `terraform init` に `-backend-config=<パス>` |
+| 本体の TF_DATA_DIR | `<外>/terraform/` の下のディレクトリ | 環境変数 `TF_DATA_DIR`。**init・plan・apply のすべてで同じ値を与える** |
+| 本体の plan ファイル | `<外>/terraform/` の下 | `plan -out=<パス>` で作り、apply に同じパスを指定する（plan ファイルを指定する apply では、変数は plan のときに与えたものが使われる） |
+| bootstrap（`infra/bootstrap`）の変数ファイル | `<外>/bootstrap/prod.tfvars` | plan（apply を含む）に `-var-file=<パス>` |
+| bootstrap の TF_DATA_DIR | `<外>/bootstrap/` の下のディレクトリ | 環境変数 `TF_DATA_DIR`。本体のものと別にし、init・plan・apply のすべてで同じ値を与える |
+| bootstrap の state | `<外>/bootstrap/` の下 | `backend "local"` の部分設定に、`terraform init` の `-backend-config=path=<パス>` で与える（D-11 ②）。**別の task Issue の実装（`infra/bootstrap` の `.tf` の変更）が入った後に限る。** 入るまでは構成のディレクトリに残る（L-8） |
+
+- `.terraform.lock.hcl` は外へ移さない。コミット済みの生成物であり、構成のディレクトリに置く（`infra-terraform.md` D-20）
+- 外の変数ファイルは、Terraform が自動で読み込まない名前にする（D-11 ①）。自動で読み込まれる名前（`terraform.tfvars` 等）で作業ツリーに置くと、検査（`make lint-tf`・`make test-tf`）が中身を出さずに失敗する（`infra-terraform.md` 13-4。別の task Issue で実装する）
 
 ---
 
@@ -86,7 +107,7 @@ flowchart TD
   A["I-1〜I-2 デプロイ前の確認（Neon）"] --> B["I-3 state バケットを作る"]
   B --> C["I-4 SSM に値を投入する"]
   C --> D["I-5 4本の成果物を作る"]
-  D --> DA["I-5-a Google の OAuth クライアントを作り、tfvars に与える"]
+  D --> DA["I-5-a Google の OAuth クライアントを作り、外の変数ファイルに与える"]
   DA --> E["I-6 1回目の apply（仮の値）"]
   E --> EA["I-6-a Google のリダイレクト URI を登録する"]
   EA --> F["I-7 静的アセットを同期する"]
@@ -102,14 +123,14 @@ flowchart TD
 | I-0 | 前提が満たされていることを確かめる（AC-10-20 ③ の手段が入っている） | `demo-data-reset.md` P-17 | — |
 | I-1 | デモの契約以外の契約の行が無いことを確かめる | `demo-data-reset.md` AC-3-6 | 人（Neon） |
 | I-2 | DDL の型が既存のテーブルと合うことを確かめる | `demo-data-reset.md` AC-3-6-a | 人（Neon） |
-| I-3 | tfstate のバケットを `infra/bootstrap` で作り、本体の backend の設定を与えて初期化する | `infra-terraform.md` D-11・AC-2-4・AC-2-5・AC-3-5〜3-7 | 外・短期 |
+| I-3 | tfstate のバケットを `infra/bootstrap` で作り（bootstrap の外の変数ファイル・TF_DATA_DIR を使う）、本体を、外の TF_DATA_DIR のもとで外の backend 設定ファイルを与えて初期化する | `infra-terraform.md` D-11・AC-2-4・AC-2-5・AC-3-5〜3-7、D-11・「手元の実値ファイルの置き場所」節 | 外・短期 |
 | I-4 | SSM パラメータに接続文字列の値を投入する | `infra-terraform.md`「運用手順 — SSM パラメータの値の投入」節 | 外・短期 |
 | I-5 | 4本の Lambda の成果物を作る（`build-lambda-*` の4つ） | `infra-terraform.md` AC-4-11 ⑦・AC-9、`demo-data-reset.md` AC-12-7、`bff-ssr-artifact-and-static-assets.md` AC-3 | 人（ターゲットは devcontainer の中で成功する＝`bff-ssr-artifact-and-static-assets.md` AC-3-11） |
-| I-5-a | Google の OAuth クライアントを作り、クライアント ID とクライアントシークレットを `terraform.tfvars` に与える | D-9 ①、`cognito-auth-infra.md` AC-4-1・AC-4-2・AC-4-3 | 人（Google 側）。tfvars は外 |
-| I-6 | 1回目の apply をする（サインインの戻り先と公開オリジンに仮の値を与える） | D-2、`cognito-auth-infra.md` AC-5-3・AC-8-9、`infra-terraform.md` AC-7-8 ⑩・12-10・AC-3-5〜3-7 | 外・短期（デプロイロールとは別の資格情報） |
+| I-5-a | Google の OAuth クライアントを作り、クライアント ID とクライアントシークレットを外の変数ファイルに与える | D-9 ①・D-11、`cognito-auth-infra.md` AC-4-1・AC-4-2・AC-4-3 | 人（Google 側）。変数ファイルは外（作業ツリーの外＝D-11） |
+| I-6 | 1回目の apply をする（サインインの戻り先と公開オリジンに仮の値を与える。外の変数ファイル・TF_DATA_DIR・plan ファイルを使う） | D-2・D-11、`cognito-auth-infra.md` AC-5-3・AC-8-9、`infra-terraform.md` AC-7-8 ⑩・12-10・AC-3-5〜3-7 | 外・短期（デプロイロールとは別の資格情報） |
 | I-6-a | Google の OAuth クライアントの承認済みのリダイレクト URI に、User Pool の既定ドメインの `/oauth2/idpresponse` を登録する | D-9 ②、`cognito-auth-infra.md` AC-4-7・11-17 | 人（Google 側） |
 | I-7 | I-5 と同じビルドの静的アセットを、I-6 が作ったバケットへ載せる（`sync-static-assets`） | `bff-ssr-artifact-and-static-assets.md` AC-4・D-11・D-12 | 外・短期 |
-| I-8 | 2回目の apply をする（CloudFront の既定ドメインの実値を与える） | D-2・D-8、`cognito-auth-infra.md` P-7・AC-5-3・AC-8-9、`bff-ssr-artifact-and-static-assets.md` D-11 ②、`infra-terraform.md` AC-3-5〜3-7 | 外・短期（I-6 と同じ扱い） |
+| I-8 | 2回目の apply をする（CloudFront の既定ドメインの実値を与える。外の変数ファイル・TF_DATA_DIR・plan ファイルを使う） | D-2・D-8・D-11、`cognito-auth-infra.md` P-7・AC-5-3・AC-8-9、`bff-ssr-artifact-and-static-assets.md` D-11 ②、`infra-terraform.md` AC-3-5〜3-7 | 外・短期（I-6 と同じ扱い） |
 | I-9 | リセット用 Lambda を手で1回起動し、成功をログで確かめる | `demo-data-reset.md` AC-3-6-b・AC-12-1、D-4・D-7 | 外・短期 |
 | I-10 | README にデモ URL を載せる（I-9 の成功を確かめた後に限る） | D-6、`demo-data-reset.md` AC-13-13 | — |
 | I-C | （apply の前後どちらでもよい）Scheduler 用ロールの `aws:SourceArn` の値を AWS の公開文書で確かめる | `demo-data-reset.md` AC-13-16、D-5 | 人（公開文書） |
@@ -125,7 +146,7 @@ flowchart TD
 |---|---|---|---|
 | N-1 | 4本の Lambda の成果物を作る（変更が1本に限られる場合も4本） | `infra-terraform.md` AC-4-11 ⑦・12-46 ③、`bff-ssr-artifact-and-static-assets.md` AC-3 | 人（I-5 と同じ） |
 | N-2 | N-1 と同じビルドの静的アセットを載せる（apply より先） | `bff-ssr-artifact-and-static-assets.md` D-11 ②・AC-4・AC-3-7 | 外・短期 |
-| N-3 | apply をする | `infra-terraform.md` AC-1-5・AC-3-5〜3-7 | 外・短期。差分が P-9 の対象に及ぶときはデプロイロールとは別の資格情報（`infra-terraform.md` AC-7-8 ⑩・12-10） |
+| N-3 | apply をする（外の変数ファイル・TF_DATA_DIR・plan ファイルを使う） | D-11、`infra-terraform.md` AC-1-5・AC-3-5〜3-7 | 外・短期。差分が P-9 の対象に及ぶときはデプロイロールとは別の資格情報（`infra-terraform.md` AC-7-8 ⑩・12-10） |
 
 - 接続文字列の値を差し替えるときは、apply と別に、`infra-terraform.md`「運用手順 — SSM パラメータの値の投入」節の経路で行う
 - シークレットを入れ替えるときは、「手順 — シークレットの入れ替え」節の流れで行う
@@ -136,17 +157,17 @@ flowchart TD
 
 ## 手順 — シークレットの入れ替え
 
-対象は、ロール切替 Cookie の署名鍵と Google のクライアントシークレットの2つであり、対象ごとに別の流れとして行う（D-10 ②）。**入れ替えるきっかけ（定期か、漏えい時か）は定めない**（D-10 ④）。値は `terraform.tfvars` から与えるものであり（`cognito-auth-infra.md` AC-8-7・AC-4-2）、その値を変えて apply し直す（D-10 ①）。
+対象は、ロール切替 Cookie の署名鍵と Google のクライアントシークレットの2つであり、対象ごとに別の流れとして行う（D-10 ②）。**入れ替えるきっかけ（定期か、漏えい時か）は定めない**（D-10 ④）。値は作業ツリーの外の変数ファイル（D-11）から与えるものであり（`cognito-auth-infra.md` AC-8-7・AC-4-2）、その値を変えて apply し直す（D-10 ①）。
 
 **入れ替えの apply も、N-1〜N-3 に従う**（成果物を4本作り、同じビルドの静的アセットを載せてから apply する。P-5〜P-7 からの帰結であり、D-8 と同型で、新しい要求ではない）。
 
 ```mermaid
 flowchart TD
   subgraph KS["署名鍵"]
-    K1["K-1 tfvars の署名鍵の値を変える"] --> K2["K-2 N-1〜N-3 に従って apply する"]
+    K1["K-1 外の変数ファイルの署名鍵の値を変える"] --> K2["K-2 N-1〜N-3 に従って apply する"]
   end
   subgraph GS["Google のクライアントシークレット"]
-    G1["G-1 Google 側に新しいシークレットを追加する"] --> G2["G-2 tfvars の値を新しいシークレットへ変える"]
+    G1["G-1 Google 側に新しいシークレットを追加する"] --> G2["G-2 外の変数ファイルの値を新しいシークレットへ変える"]
     G2 --> G3["G-3 N-1〜N-3 に従って apply する"]
     G3 --> G4["G-4 Google 側の古いシークレットを削除する"]
   end
@@ -156,7 +177,7 @@ flowchart TD
 
 | # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
 |---|---|---|---|
-| K-1 | `terraform.tfvars` のロール切替 Cookie の署名鍵の値を、新しい値へ変える | D-10 ①、`cognito-auth-infra.md` AC-8-7・11-12 | 外 |
+| K-1 | 外の変数ファイルのロール切替 Cookie の署名鍵の値を、新しい値へ変える | D-10 ①・D-11、`cognito-auth-infra.md` AC-8-7・11-12 | 外 |
 | K-2 | N-1〜N-3 に従って apply する | D-10 ①、「手順 — 2回目以降のデプロイ」節 | N-1〜N-3 と同じ |
 
 - 差し替えた時点の帰結（既発行のロール Cookie の扱い）は `cognito-auth-infra.md` 11-12 が持つ
@@ -166,11 +187,47 @@ flowchart TD
 | # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
 |---|---|---|---|
 | G-1 | Google の OAuth クライアントに、新しいクライアントシークレットを追加する（古いものはまだ消さない） | D-10 ③ | 人（Google 側） |
-| G-2 | `terraform.tfvars` のクライアントシークレットの値を、G-1 で追加したものへ変える | D-10 ①、`cognito-auth-infra.md` AC-4-2・AC-4-3 | 外 |
+| G-2 | 外の変数ファイルのクライアントシークレットの値を、G-1 で追加したものへ変える | D-10 ①・D-11、`cognito-auth-infra.md` AC-4-2・AC-4-3 | 外 |
 | G-3 | N-1〜N-3 に従って apply する | D-10 ①③、「手順 — 2回目以降のデプロイ」節 | N-1〜N-3 と同じ |
 | G-4 | Google の OAuth クライアントから、古いクライアントシークレットを削除する（G-3 の後に限る） | D-10 ③ | 人（Google 側） |
 
 - tfstate に残るシークレットの限界は `cognito-auth-infra.md` 11-6・11-12 が持つ。入れ替えはこれらの限界を改めるものではない
+
+---
+
+## 手順 — 手元の実値ファイルの移行（一度限り）
+
+D-11 を決める前に、構成のディレクトリ（作業ツリーの中）に作った実値ファイルを、作業ツリーの外へ移す手順である（D-11 ③）。一度限りであり、移し終えた後は「手元の実値ファイルの置き場所」節に従う。
+
+**移し終えるまで、作業ツリーで検査（`make verify`・`make lint-tf`・`make test-tf`・`make scan-secrets`）を回さない。** 実値ファイルが作業ツリーにある間は、`infra-terraform.md` AC-13 が実装されるまで `make lint-tf` が中身を出力しうる（ADR 0028 コンテキスト1）。
+
+```mermaid
+flowchart TD
+  M1["M-1 外のディレクトリを作る"] --> M2["M-2 両構成の変数ファイルを外へ移し、名前を改める"]
+  M2 --> M3["M-3 本体の backend 設定ファイルと plan ファイルを外へ移す"]
+  M3 --> M4["M-4 外の TF_DATA_DIR で初期化し直す"]
+  M4 --> M5["M-5 作業ツリーの .terraform を消す"]
+  M5 --> M6["M-6 作業ツリーに実値ファイルが残っていないことを、ファイル名だけで確かめる"]
+  M6 --> M7["M-7 検査を回す"]
+  M7 -.->|"task の実装が入った後"| M8["M-8 bootstrap の state を外へ移す"]
+```
+
+M-8 は別の task Issue の実装が入るまで行えないため、図では点線で後ろに置いた。
+
+| # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
+|---|---|---|---|
+| M-1 | `<外>` の下に `terraform/` と `bootstrap/` を作る | D-11 ① | 外 |
+| M-2 | 両構成の変数ファイルを、それぞれ `<外>/terraform/`・`<外>/bootstrap/` へ移し、Terraform が自動で読み込まない名前に改める | D-11 ① | 外 |
+| M-3 | 本体の backend 設定ファイルを `<外>/terraform/` へ移す。plan ファイルも外へ移す（消してもよい） | D-11 ① | 外 |
+| M-4 | 両構成を、それぞれ外の TF_DATA_DIR のもとで初期化し直す。本体は `init -reconfigure -backend-config=<外の backend 設定ファイル>` とする。bootstrap は backend の設定を与えずに init する（M-8 まで backend を持たないため） | D-11 ①③ | 外・短期 |
+| M-5 | M-4 が両構成とも成功した後に限り、作業ツリーの両構成の `.terraform` を消す。`.terraform.lock.hcl` は消さない（`infra-terraform.md` D-20） | D-11 ③ | 外 |
+| M-6 | 作業ツリーに実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・`.terraform`）が残っていないことを、**中身を出さない方法（ファイル名だけを列挙する）**で確かめる。bootstrap の state は M-8 まで残る | D-11 | 外 |
+| M-7 | 移し終えた後に、作業ツリーで検査（`make verify`）を回す | ADR 0028 | 人（devcontainer の中） |
+| M-8 | 別の task Issue の実装（`infra/bootstrap` の `backend "local"`）が入った後に、bootstrap を外の TF_DATA_DIR のもとで `-backend-config=path=<外>` を与えて init し、state を外へ移す。移せたことを確かめた後に、作業ツリーの state（とそのバックアップ）を消す | D-11 ②、`infra-terraform.md` AC-2-4 | 外 |
+
+- M-4 が失敗したときは M-5 へ進まない（作業ツリーの `.terraform` を消すと、元の状態へ戻す手掛かりを失う）
+- **M-8 で、`-migrate-state` を使って state を移せるかは確かめていない**（L-8）。移す手段は、task の実装が入った後に実測して決める。決めた手段は本行を現況へ改めて記録する
+- M-8 を行うまで、bootstrap の state は作業ツリーにある。M-7 の `make scan-secrets` がそれを秘密として検出するかは確かめていない（`infra-terraform.md` 12-51）
 
 ---
 
@@ -183,6 +240,9 @@ flowchart TD
 | L-3 | **初回の1回目の apply（I-6）から2回目の apply（I-8）までの間、サインインの戻り先と公開オリジンは仮の値である。** この間、サインインは正しく戻らない |
 | L-4 | **README に載せる前でも、CloudFront の既定ドメインへの直接のアクセスは止められない。** D-6 は順序で防ぐだけである。デプロイから初回のリセットが成功するまでの限界は `demo-data-reset.md` AC-13-13 が記録している |
 | L-5 | **本手順書の参照先の条文番号・節名が改められても、機械は気づかない。** 参照先を改める変更では、本手順書の参照を同じ変更で確かめる |
+| L-6 | **実値ファイルを作業ツリーの外に置くこと（D-11）は機械検査しない。** 検査の事前ガードが拾うのは、構成のディレクトリに置いた、自動で読み込まれる名前の変数ファイルだけである。それ以外の置き間違いは、検査が赤になって気づくことがあるに留まる（`infra-terraform.md` 12-51。**2026-12-21 追加（#218）**） |
+| L-7 | **`TF_DATA_DIR`・`-var-file`・`-backend-config` の付け忘れは、止まる側に倒れるが、対話で値を求められうる**（**2026-12-21 追加（#218）**）。`TF_DATA_DIR` を付け忘れると、作業ツリーの `.terraform` を消した後（M-5）は backend が初期化されておらず plan が止まる。`-var-file` を付け忘れると必須の変数が欠ける（`infra-terraform.md` AC-3-7）。ただし Terraform は、入力を求められる環境では、必須の変数や部分設定の backend の値を対話で求めうる。**付け忘れたまま `terraform init` を通すと、作業ツリーに `.terraform` が作り直される。** 対話で求めずに止める手段（`-input=false` を付ける等）を手順に入れるかは、人間の決定に無く、本手順書は定めない |
+| L-8 | **bootstrap の state を外へ移す手段（M-8）は確かめていない**（**2026-12-21 追加（#218）**）。`-migrate-state` で移せるか、`backend "local"` の部分設定に `-backend-config=path=` で置き場所を与えられるか（`infra-terraform.md` 12-53 ③）は、別の task Issue の実装が入った後に実測する。**入るまで、bootstrap の state は作業ツリー（構成のディレクトリ）に残る** |
 
 ---
 
@@ -195,3 +255,6 @@ flowchart TD
 - ADR 0024（決定4）・ADR 0026（決定2）— 別の資格情報での apply
 - Issue #189 — 本手順書の決定の議論
 - Issue #217 — D-9・D-10 の決定の議論
+- ADR 0028（提案中）— 本番の実値ファイルを作業ツリーの外に置き、検査は実値を出力しない形にする（D-11）
+- `docs/specs/infra-terraform.md` D-31・AC-13・12-51〜12-55 — 検査の隔離と、その限界（D-11 の置き場所を前提にする）
+- Issue #218 — D-11 の決定の議論
