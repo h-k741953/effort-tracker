@@ -74,7 +74,7 @@ discussion Issue #189「本番デプロイ手順を docs のどこにどう置�
 | D-8 | 初回の2回の apply の間の成果物 | 2回目の apply には、1回目と同じビルドの成果物を使う。**別のビルドの成果物を使うときは、2回目の apply の前にそのビルドの静的アセットを載せ直す**（P-6 の「同じ1回のビルド」と P-7 の順序からの帰結であり、新しい要求ではない） | 仕様工程の定め |
 | D-9 | 初回デプロイの Google 側の手順 | ①**Google の OAuth クライアントを作り、クライアント ID とクライアントシークレットを `terraform.tfvars` に与える手順を、1回目の apply の前に置く**（I-5-a。根拠は `cognito-auth-infra.md` AC-4-2）。②**Google の OAuth クライアントの承認済みのリダイレクト URI を登録する手順を、1回目の apply と2回目の apply の間に置く**（I-6-a）。登録を求める条文は `cognito-auth-infra.md` AC-4-7 が持ち、本手順書は参照するだけである。③**登録の手順だけを置き、Google でのログインの確認は置かない**（D-5 は変えない）。**2026-12-21 改訂（#218）の注記**: ①の値を与えるファイルは、作業ツリーの外の変数ファイルとする（D-11）。本行の字面は 2026-12-18 の決定の記録として残す | **人間**（2026-12-18、#217） |
 | D-10 | シークレットの入れ替え | ①**`terraform.tfvars` の値を変えて apply し直す経路を、手作業の手順として書く。** これは `cognito-auth-infra.md` 11-12 の「ローテーションの仕組みを発明しない」に当たらない。11-12 は変えない。②**対象はロール切替 Cookie の署名鍵と Google のクライアントシークレットの2つとし、対象ごとに別の流れとして書く。** ③**Google のクライアントシークレットは、Google の OAuth クライアントに新しいシークレットを追加してから apply し、その後に古いシークレットを削除する順序で入れ替える**（古いシークレットの削除までを手順に含める）。④**本手順書に「手順 — シークレットの入れ替え」節を起こし、スコープに加える。入れ替えるきっかけ（定期か、漏えい時か）は定めない**。**2026-12-21 改訂（#218）の注記**: ①の値を変えるファイルは、作業ツリーの外の変数ファイルとする（D-11）。本行の字面は 2026-12-18 の決定の記録として残す | **人間**（2026-12-18、#217） |
-| D-11 | 手元の実値ファイルの置き場所と渡し方 | 2026-12-18 に人間が、#218 で、実値ファイルを作業ツリーの外へ移し、オプションと環境変数で渡すこと、手順書を改めることを決めた（検査を実値を表示しない形に硬くすることも同時に決めた。検査の側は `infra-terraform.md` D-31 が持つ）。2026-12-21 に人間が、起草の前の確認（ゲート1）で次の①〜③を決めた（Q の番号は起こしていない。①はゲート1 の選択肢 (a)、②は (d)、③は (g) に当たる。**(a)〜(h) それぞれの中身と反映先は `infra-terraform.md` D-31 が持ち、本行へ書き写さない**）。①**置き場所** —— ホストのホームの設定ディレクトリ（例: `$XDG_CONFIG_HOME/effort-tracker/`）の下に、`terraform/`（`infra/terraform` 用）と `bootstrap/`（`infra/bootstrap` 用）を分けて置く。**変数ファイルは、Terraform が自動で読み込まない名前（例: `prod.tfvars`）にする**。根拠の事実は、apply はホストで人が行うこと（P-1）、`.devcontainer/devcontainer.json` がホストのホームのディレクトリをマウントしていないため、そこは devcontainer からもその中のエージェントのセッションからも見えないこと、構成ごとに分けないと TF_DATA_DIR が混ざること、自動で読み込まれない名前なら誤って構成のディレクトリへ戻しても読み込まれないこと（自動の読み込みは `infra-terraform.md` 12-48 ④）である。②**bootstrap の state** —— `infra/bootstrap` に `backend "local"` を部分設定で置き、`-backend-config=path=<外>` で state を外へ渡す。local state であることは変えない（`infra-terraform.md` AC-2-4）。`.tf` の変更は別の task Issue の実装工程で行う。理由は、local state は TF_DATA_DIR ではなく構成のディレクトリに書かれるため、ほかのファイルを外へ移しても state が作業ツリーに残ることである。③**移行** —— 本手順書に移行の節を足す。`.terraform` は移さず、外の TF_DATA_DIR で `init -reconfigure -backend-config=<外>` をやり直す。**ファイルごとの渡し方の表と移行の手順の番号・字面は仕様工程の定めである**（「手元の実値ファイルの置き場所」節・「手順 — 手元の実値ファイルの移行（一度限り）」節） | **人間**（2026-12-18・2026-12-21、#218） |
+| D-11 | 手元の実値ファイルの置き場所と渡し方 | 2026-12-18 に人間が、#218 で、実値ファイルを作業ツリーの外へ移し、オプションと環境変数で渡すこと、手順書を改めることを決めた（検査を実値を表示しない形に硬くすることも同時に決めた。検査の側は `infra-terraform.md` D-31 が持つ）。2026-12-21 に人間が、起草の前の確認（ゲート1）で次の①〜③を決めた（Q の番号は起こしていない。①はゲート1 の選択肢 (a)、②は (d)、③は (g) に当たる。**(a)〜(h) それぞれの中身と反映先は `infra-terraform.md` D-31 が持ち、本行へ書き写さない**）。①**置き場所** —— ホストのホームの設定ディレクトリ（例: `$XDG_CONFIG_HOME/effort-tracker/`）の下に、`terraform/`（`infra/terraform` 用）と `bootstrap/`（`infra/bootstrap` 用）を分けて置く。**変数ファイルは、Terraform が自動で読み込まない名前（例: `prod.tfvars`）にする**。根拠の事実は、apply はホストで人が行うこと（P-1）、`.devcontainer/devcontainer.json` がホストのホームのディレクトリをマウントしていないため、そこは devcontainer からもその中のエージェントのセッションからも見えないこと、構成ごとに分けないと TF_DATA_DIR が混ざること、自動で読み込まれない名前なら誤って構成のディレクトリへ戻しても読み込まれないこと（自動の読み込みは `infra-terraform.md` 12-48 ④）である。②**bootstrap の state** —— `infra/bootstrap` に `backend "local"` を部分設定で置き、`-backend-config=path=<外>` で state を外へ渡す。local state であることは変えない（`infra-terraform.md` AC-2-4）。`.tf` の変更は task #221 の実装工程で行った。理由は、local state は TF_DATA_DIR ではなく構成のディレクトリに書かれるため、ほかのファイルを外へ移しても state が作業ツリーに残ることである。③**移行** —— 本手順書に移行の節を足す。`.terraform` は移さず、外の TF_DATA_DIR で `init -reconfigure -backend-config=<外>` をやり直す。**ファイルごとの渡し方の表と移行の手順の番号・字面は仕様工程の定めである**（「手元の実値ファイルの置き場所」節・「手順 — 手元の実値ファイルの移行（一度限り）」節） | **人間**（2026-12-18・2026-12-21、#218） |
 
 ---
 
@@ -90,10 +90,10 @@ D-11 の置き場所と、ファイルごとの渡し方である。**以下の�
 | 本体の plan ファイル | `<外>/terraform/` の下 | `plan -out=<パス>` で作り、apply に同じパスを指定する（plan ファイルを指定する apply では、変数は plan のときに与えたものが使われる） |
 | bootstrap（`infra/bootstrap`）の変数ファイル | `<外>/bootstrap/prod.tfvars` | plan（apply を含む）に `-var-file=<パス>` |
 | bootstrap の TF_DATA_DIR | `<外>/bootstrap/` の下のディレクトリ | 環境変数 `TF_DATA_DIR`。本体のものと別にし、init・plan・apply のすべてで同じ値を与える |
-| bootstrap の state | `<外>/bootstrap/` の下 | `backend "local"` の部分設定に、`terraform init` の `-backend-config=path=<パス>` で与える（D-11 ②）。**別の task Issue の実装（`infra/bootstrap` の `.tf` の変更）が入った後に限る。** 入るまでは構成のディレクトリに残る（L-8） |
+| bootstrap の state | `<外>/bootstrap/` の下 | `backend "local"` の部分設定に、`terraform init` の `-backend-config=path=<パス>` で与える（D-11 ②）。部分設定は task #221 で入った。**`path` を渡し忘れると、state は構成のディレクトリにできる**（`infra-terraform.md` 12-53 ③。2026-12-21 実測）。M-8 を行うまでの扱いは L-8 |
 
 - `.terraform.lock.hcl` は外へ移さない。コミット済みの生成物であり、構成のディレクトリに置く（`infra-terraform.md` D-20）
-- 外の変数ファイルは、Terraform が自動で読み込まない名前にする（D-11 ①）。自動で読み込まれる名前（`terraform.tfvars` 等）で作業ツリーに置くと、検査（`make lint-tf`・`make test-tf`）が中身を出さずに失敗する（`infra-terraform.md` 13-4。別の task Issue で実装する）
+- 外の変数ファイルは、Terraform が自動で読み込まない名前にする（D-11 ①）。自動で読み込まれる名前（`terraform.tfvars` 等）で作業ツリーに置くと、検査（`make lint-tf`・`make test-tf`）が中身を出さずに失敗する（`infra-terraform.md` 13-4。task #221 で実装した）
 
 ---
 
@@ -199,7 +199,7 @@ flowchart TD
 
 D-11 を決める前に、構成のディレクトリ（作業ツリーの中）に作った実値ファイルを、作業ツリーの外へ移す手順である（D-11 ③）。一度限りであり、移し終えた後は「手元の実値ファイルの置き場所」節に従う。
 
-**移し終えるまで、作業ツリーで検査（`make verify`・`make lint-tf`・`make test-tf`・`make scan-secrets`）を回さない。** 実値ファイルが作業ツリーにある間は、`infra-terraform.md` AC-13 が実装されるまで `make lint-tf` が中身を出力しうる（ADR 0028 コンテキスト1）。
+**移し終えるまで、作業ツリーで検査（`make verify`・`make lint-tf`・`make test-tf`・`make scan-secrets`）を回さない。** 実値ファイルが作業ツリーにある間は、検査が実値を読みうる。AC-13 の隔離（task #221 で実装）が止めるのは構成のディレクトリの直下の自動で読み込まれる変数ファイルだけであり、それ以外の実値ファイルは拾わない（`infra-terraform.md` 12-51・12-53 ④。ADR 0028 コンテキスト1）。
 
 ```mermaid
 flowchart TD
@@ -212,7 +212,7 @@ flowchart TD
   M7 -.->|"task の実装が入った後"| M8["M-8 bootstrap の state を外へ移す"]
 ```
 
-M-8 は別の task Issue の実装が入るまで行えないため、図では点線で後ろに置いた。
+M-8 は task #221 の実装が入るまで行えないため、図では点線で後ろに置いた。
 
 | # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
 |---|---|---|---|
@@ -223,7 +223,7 @@ M-8 は別の task Issue の実装が入るまで行えないため、図では�
 | M-5 | M-4 が両構成とも成功した後に限り、作業ツリーの両構成の `.terraform` を消す。`.terraform.lock.hcl` は消さない（`infra-terraform.md` D-20） | D-11 ③ | 外 |
 | M-6 | 作業ツリーに実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・`.terraform`）が残っていないことを、**中身を出さない方法（ファイル名だけを列挙する）**で確かめる。bootstrap の state は M-8 まで残る | D-11 | 外 |
 | M-7 | 移し終えた後に、作業ツリーで検査（`make verify`）を回す | ADR 0028 | 人（devcontainer の中） |
-| M-8 | 別の task Issue の実装（`infra/bootstrap` の `backend "local"`）が入った後に、bootstrap を外の TF_DATA_DIR のもとで `-backend-config=path=<外>` を与えて init し、state を外へ移す。移せたことを確かめた後に、作業ツリーの state（とそのバックアップ）を消す | D-11 ②、`infra-terraform.md` AC-2-4 | 外 |
+| M-8 | task #221 の実装（`infra/bootstrap` の `backend "local"`）が入った後に、bootstrap を外の TF_DATA_DIR のもとで `-backend-config=path=<外>` を与えて init し、state を外へ移す。移せたことを確かめた後に、作業ツリーの state（とそのバックアップ）を消す | D-11 ②、`infra-terraform.md` AC-2-4 | 外 |
 
 - M-4 が失敗したときは M-5 へ進まない（作業ツリーの `.terraform` を消すと、元の状態へ戻す手掛かりを失う）
 - **M-8 で、`-migrate-state` を使って state を移せるかは確かめていない**（L-8）。移す手段は、task の実装が入った後に実測して決める。決めた手段は本行を現況へ改めて記録する
@@ -242,7 +242,7 @@ M-8 は別の task Issue の実装が入るまで行えないため、図では�
 | L-5 | **本手順書の参照先の条文番号・節名が改められても、機械は気づかない。** 参照先を改める変更では、本手順書の参照を同じ変更で確かめる |
 | L-6 | **実値ファイルを作業ツリーの外に置くこと（D-11）は機械検査しない。** 検査の事前ガードが拾うのは、構成のディレクトリに置いた、自動で読み込まれる名前の変数ファイルだけである。それ以外の置き間違いは、検査が赤になって気づくことがあるに留まる（`infra-terraform.md` 12-51。**2026-12-21 追加（#218）**） |
 | L-7 | **`TF_DATA_DIR`・`-var-file`・`-backend-config` の付け忘れは、止まる側に倒れるが、対話で値を求められうる**（**2026-12-21 追加（#218）**）。`TF_DATA_DIR` を付け忘れると、作業ツリーの `.terraform` を消した後（M-5）は backend が初期化されておらず plan が止まる。`-var-file` を付け忘れると必須の変数が欠ける（`infra-terraform.md` AC-3-7）。ただし Terraform は、入力を求められる環境では、必須の変数や部分設定の backend の値を対話で求めうる。**付け忘れたまま `terraform init` を通すと、作業ツリーに `.terraform` が作り直される。** 対話で求めずに止める手段（`-input=false` を付ける等）を手順に入れるかは、人間の決定に無く、本手順書は定めない |
-| L-8 | **bootstrap の state を外へ移す手段（M-8）は確かめていない**（**2026-12-21 追加（#218）**）。`-migrate-state` で移せるか、`backend "local"` の部分設定に `-backend-config=path=` で置き場所を与えられるか（`infra-terraform.md` 12-53 ③）は、別の task Issue の実装が入った後に実測する。**入るまで、bootstrap の state は作業ツリー（構成のディレクトリ）に残る** |
+| L-8 | **bootstrap の state を外へ移す手段（M-8）は確かめていない**（**2026-12-21 追加（#218）**）。`backend "local"` の部分設定に `-backend-config=path=` で置き場所を与えられることは、task #221 でダミーの構成について実測した（`infra-terraform.md` 12-53 ③。2026-12-21）。**実際の bootstrap の state を `-migrate-state` で移せるかは確かめていない**。M-8 で人間が確かめ、結果で本行を現況へ改める。**M-8 を行うまで、bootstrap の state は D-11 の置き場所に無い** |
 
 ---
 
