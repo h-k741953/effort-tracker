@@ -175,6 +175,9 @@ lint-web: ## Next.js の Lint と型チェック
 #   13-3 TF_VAR_*・TF_CLI_ARGS・TF_CLI_ARGS_* を除いて terraform を呼ぶ（ほかは除かない）
 #   13-4 構成のディレクトリの直下に自動で読み込まれる変数ファイルがあれば、
 #        中身を出さず、その構成について terraform を呼ばずに失敗する
+#        （調べるのに find を使わない。シェルの glob は外部コマンドの失敗で素通りしない）
+#   先頭の trap ... EXIT は割り込み時の保険で、fixture では判別されない
+#        （成功・失敗の削除はループ内の rm -rf が担う）
 #   13-5 両構成に掛ける / 13-8 SKIP の分岐は保つ
 # 検査は .github/scripts/test-tf-isolation.sh（13-7）。
 #
@@ -189,7 +192,10 @@ define TF_ISOLATED_LOOP
 	    continue; \
 	  fi; \
 	  echo "  -- $$dir --"; \
-	  autoload="$$(find "$$dir" -mindepth 1 -maxdepth 1 \( -name terraform.tfvars -o -name terraform.tfvars.json -o -name '*.auto.tfvars' -o -name '*.auto.tfvars.json' \) -printf '%f ')"; \
+	  autoload=""; \
+	  for f in "$$dir"/terraform.tfvars "$$dir"/terraform.tfvars.json "$$dir"/*.auto.tfvars "$$dir"/.auto.tfvars "$$dir"/*.auto.tfvars.json "$$dir"/.auto.tfvars.json; do \
+	    if [ -e "$$f" ] || [ -h "$$f" ]; then autoload="$$autoload$${f##*/} "; fi; \
+	  done; \
 	  if [ -n "$$autoload" ]; then \
 	    echo "  NG: $$dir に自動で読み込まれる変数ファイルがある: $$autoload" >&2; \
 	    echo "      中身は表示しない。実値ファイルは作業ツリーの外へ移す（docs/specs/production-deploy.md D-11、ADR 0028）" >&2; \
