@@ -193,8 +193,13 @@ define TF_ISOLATED_LOOP
 	  fi; \
 	  echo "  -- $$dir --"; \
 	  autoload=""; \
-	  for f in "$$dir"/terraform.tfvars "$$dir"/terraform.tfvars.json "$$dir"/*.auto.tfvars "$$dir"/.auto.tfvars "$$dir"/*.auto.tfvars.json "$$dir"/.auto.tfvars.json; do \
-	    if [ -e "$$f" ] || [ -h "$$f" ]; then autoload="$$autoload$${f##*/} "; fi; \
+	  shopt -u failglob nullglob dotglob 2>/dev/null; unset GLOBIGNORE; \
+	  for f in "$$dir"/* "$$dir"/.*; do \
+	    if [ -e "$$f" ] || [ -h "$$f" ]; then \
+	      case "$${f##*/}" in \
+	        terraform.tfvars|terraform.tfvars.json|*.auto.tfvars|*.auto.tfvars.json) autoload="$$autoload$${f##*/} " ;; \
+	      esac; \
+	    fi; \
 	  done; \
 	  if [ -n "$$autoload" ]; then \
 	    echo "  NG: $$dir に自動で読み込まれる変数ファイルがある: $$autoload" >&2; \
