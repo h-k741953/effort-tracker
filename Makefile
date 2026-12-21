@@ -176,6 +176,7 @@ lint-web: ## Next.js の Lint と型チェック
 #   13-4 構成のディレクトリの直下に自動で読み込まれる変数ファイルがあれば、
 #        中身を出さず、その構成について terraform を呼ばずに失敗する
 #        （調べるのに find を使わない。シェルの glob は外部コマンドの失敗で素通りしない）
+#        （受け継いだ noglob は set +f で解く。glob が展開されず素通りしない）
 #   先頭の trap ... EXIT は割り込み時の保険で、fixture では判別されない
 #        （成功・失敗の削除はループ内の rm -rf が担う）
 #   13-5 両構成に掛ける / 13-8 SKIP の分岐は保つ
@@ -193,7 +194,7 @@ define TF_ISOLATED_LOOP
 	  fi; \
 	  echo "  -- $$dir --"; \
 	  autoload=""; \
-	  shopt -u failglob nullglob dotglob 2>/dev/null; unset GLOBIGNORE; \
+	  set +f; shopt -u failglob nullglob dotglob 2>/dev/null; unset GLOBIGNORE; \
 	  for f in "$$dir"/* "$$dir"/.*; do \
 	    if [ -e "$$f" ] || [ -h "$$f" ]; then \
 	      case "$${f##*/}" in \
