@@ -6,7 +6,7 @@
 #   docs/specs/infra-terraform.md AC-13（13-1〜13-8）・D-31・12-52
 #   docs/adr/0028-keep-deploy-secrets-outside-worktree.md
 #
-# 判定の中身（(A)〜(I)、偽の terraform がすること、陽性対照の変異 M1〜M16）は
+# 判定の中身（(A)〜(I)、偽の terraform がすること、陽性対照の変異 M1〜M18）は
 # 13-7 が持つ。ここへ書き写さない。各検査の見出しに 13-7 の記号だけを付ける。
 #
 # 【実際の make ターゲットを呼ぶ】（13-7 ①）
@@ -84,8 +84,13 @@ rec="$FAKE_TF_REC/$(printf '%04d' $((n + 1)))"
   done
 } > "$rec"
 # 漏えいを模す
-for f in "$dir"/terraform.tfvars "$dir"/terraform.tfvars.json "$dir"/*.auto.tfvars "$dir"/*.auto.tfvars.json; do
-  [ -f "$f" ] && { cat "$f"; cat "$f" >&2; }
+# 13-4 の4つの形（ドット始まりを含む）を、受け継いだ noglob に依らずに出す
+set +f
+for f in "$dir"/* "$dir"/.*; do
+  [ -f "$f" ] || continue
+  case "${f##*/}" in
+    terraform.tfvars|terraform.tfvars.json|*.auto.tfvars|*.auto.tfvars.json) cat "$f"; cat "$f" >&2 ;;
+  esac
 done
 env | while IFS= read -r line; do
   case "$line" in
@@ -351,6 +356,49 @@ for target in lint-tf test-tf; do
       if output_contains "$S_FILE"; then ng "$label: 番兵が出力に出た"
       else ok "$label: 番兵が出力に出ない"; fi
     done
+  done
+done
+
+# =============================================================================
+# (D-1) 名前がドットで始まるファイル — 2つの形 × 両構成 × 両ターゲット
+# =============================================================================
+DOT_FORMS=(.prod.auto.tfvars .prod.auto.tfvars.json)
+for target in lint-tf test-tf; do
+  for cfg in tf bs; do
+    for form in "${DOT_FORMS[@]}"; do
+      setup_cfgs with-tf
+      if [ "$cfg" = tf ]; then cdir="$CFG_TF"; else cdir="$CFG_BS"; fi
+      printf 'secret = "%s"\n' "$S_FILE" > "$cdir/$form"
+      run_target "$target"
+      label="$target (D-1) $cfg/$form"
+      if [ "$RC" -ne 0 ]; then ok "$label: 非0で終わる"
+      else ng "$label: 0 で終わった"; fi
+      calls="$(seq_for "$cfg")"
+      if [ -z "$calls" ]; then ok "$label: その構成について terraform を呼ばない"
+      else ng "$label: その構成について terraform を呼んだ" "calls: $calls"; fi
+      if output_contains "$S_FILE"; then ng "$label: 番兵が出力に出た"
+      else ok "$label: 番兵が出力に出ない"; fi
+    done
+  done
+done
+
+# =============================================================================
+# (D-2) 受け継いだ noglob — 両構成 × 両ターゲット
+# =============================================================================
+for target in lint-tf test-tf; do
+  for cfg in tf bs; do
+    setup_cfgs with-tf
+    if [ "$cfg" = tf ]; then cdir="$CFG_TF"; else cdir="$CFG_BS"; fi
+    printf 'secret = "%s"\n' "$S_FILE" > "$cdir/prod.auto.tfvars"
+    run_target "$target" SHELLOPTS=noglob
+    label="$target (D-2) $cfg/prod.auto.tfvars + SHELLOPTS=noglob"
+    if [ "$RC" -ne 0 ]; then ok "$label: 非0で終わる"
+    else ng "$label: 0 で終わった"; fi
+    calls="$(seq_for "$cfg")"
+    if [ -z "$calls" ]; then ok "$label: その構成について terraform を呼ばない"
+    else ng "$label: その構成について terraform を呼んだ" "calls: $calls"; fi
+    if output_contains "$S_FILE"; then ng "$label: 番兵が出力に出た"
+    else ok "$label: 番兵が出力に出ない"; fi
   done
 done
 
