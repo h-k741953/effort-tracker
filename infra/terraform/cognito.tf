@@ -117,7 +117,10 @@ resource "aws_cognito_user_pool_client" "bff" {
   generate_secret = false
 
   # AC-5-2: User Pool 本体（COGNITO）と Google の両方を有効にする。
-  supported_identity_providers = ["COGNITO", "Google"]
+  # AC-5-8: Google 側は provider_name を参照して依存の辺を構成に持つ
+  # （リテラル "Google" に戻すと辺が消え、apply が作成順序に依存して失敗
+  # しうる。消えても検査は緑のまま＝11-18）。
+  supported_identity_providers = ["COGNITO", aws_cognito_identity_provider.google.provider_name]
 
   # AC-5-3・AC-5-4: 戻り先は変数から。ワイルドカードを含めない（構成側の責務。
   # var.cognito_callback_urls 自体にワイルドカードを与えないことは apply 時の運用）。
