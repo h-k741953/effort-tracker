@@ -90,7 +90,7 @@ D-11 の置き場所と、ファイルごとの渡し方である。**以下の�
 | 本体の plan ファイル | `<外>/terraform/` の下 | `plan -out=<パス>` で作り、apply に同じパスを指定する（plan ファイルを指定する apply では、変数は plan のときに与えたものが使われる） |
 | bootstrap（`infra/bootstrap`）の変数ファイル | `<外>/bootstrap/prod.tfvars` | plan（apply を含む）に `-var-file=<パス>` |
 | bootstrap の TF_DATA_DIR | `<外>/bootstrap/` の下のディレクトリ | 環境変数 `TF_DATA_DIR`。本体のものと別にし、init・plan・apply のすべてで同じ値を与える |
-| bootstrap の state | `<外>/bootstrap/` の下 | `backend "local"` の部分設定に、`terraform init` の `-backend-config=path=<パス>` で与える（D-11 ②）。部分設定は task #221 で入った。**`path` を渡し忘れると、state は構成のディレクトリにできる**（`infra-terraform.md` 12-53 ③。2026-12-21 実測）。M-8 を行うまでの扱いは L-8 |
+| bootstrap の state | `<外>/bootstrap/` の下 | `backend "local"` の部分設定に、`terraform init` の `-backend-config=path=<パス>` で与える（D-11 ②）。部分設定は task #221 で入った。**`path` を渡し忘れると、state は構成のディレクトリにできる**（`infra-terraform.md` 12-53 ③。2026-12-21 実測）。作業ツリーから外へ移す一度限りの手順は M-4・M-5、確かめていないことは L-8 |
 
 - `.terraform.lock.hcl` は外へ移さない。コミット済みの生成物であり、構成のディレクトリに置く（`infra-terraform.md` D-20）
 - 外の変数ファイルは、Terraform が自動で読み込まない名前にする（D-11 ①）。自動で読み込まれる名前（`terraform.tfvars` 等）で作業ツリーに置くと、検査（`make lint-tf`・`make test-tf`）が中身を出さずに失敗する（`infra-terraform.md` 13-4。task #221 で実装した）
@@ -205,29 +205,28 @@ D-11 を決める前に、構成のディレクトリ（作業ツリーの中）
 flowchart TD
   M1["M-1 外のディレクトリを作る"] --> M2["M-2 両構成の変数ファイルを外へ移し、名前を改める"]
   M2 --> M3["M-3 本体の backend 設定ファイルと plan ファイルを外へ移す"]
-  M3 --> M4["M-4 外の TF_DATA_DIR で初期化し直す"]
-  M4 --> M5["M-5 作業ツリーの .terraform を消す"]
+  M3 --> M4["M-4 外の TF_DATA_DIR で初期化し直す（bootstrap は state を外へ写してから init し、plan で確かめる）"]
+  M4 --> M5["M-5 作業ツリーの .terraform と bootstrap の state を消す"]
   M5 --> M6["M-6 作業ツリーに実値ファイルが残っていないことを、ファイル名だけで確かめる"]
   M6 --> M7["M-7 検査を回す"]
-  M7 -.->|"task の実装が入った後"| M8["M-8 bootstrap の state を外へ移す"]
 ```
 
-M-8 は task #221 の実装が入るまで行えないため、図では点線で後ろに置いた。
+**2026-12-22 に #224 で、本節を task #221 の後の現況と 2026-12-21 に人間が行った移行へ改めた。** 旧版は、bootstrap の state を移す手順を、task #221 の実装（`backend "local"` の部分設定）が入った後の M-8 として、M-7 の後ろに点線で置いていた。#221 が入ったいま、bootstrap を `path` を与えずに init すると state が構成のディレクトリにできる（`infra-terraform.md` 12-53 ③）ため、state を外へ写す手順を M-4 に統合した。2026-12-21 の移行でも、人間は旧版の M-4 と M-8 をまとめて行った（出所: Issue #224 本文「やること」1）。**番号は M-8 を欠番とし、M-1〜M-7 を詰め直さない**（他の文書が本節を「M-1〜M-8」の番号で参照しており、番号を詰めると参照先の中身がずれるため）。
 
 | # | 手順（1行の名前） | 根拠 | 場所・資格情報 |
 |---|---|---|---|
 | M-1 | `<外>` の下に `terraform/` と `bootstrap/` を作る | D-11 ① | 外 |
 | M-2 | 両構成の変数ファイルを、それぞれ `<外>/terraform/`・`<外>/bootstrap/` へ移し、Terraform が自動で読み込まない名前に改める | D-11 ① | 外 |
 | M-3 | 本体の backend 設定ファイルを `<外>/terraform/` へ移す。plan ファイルも外へ移す（消してもよい） | D-11 ① | 外 |
-| M-4 | 両構成を、それぞれ外の TF_DATA_DIR のもとで初期化し直す。本体は `init -reconfigure -backend-config=<外の backend 設定ファイル>` とする。bootstrap は backend の設定を与えずに init する（M-8 まで backend を持たないため） | D-11 ①③ | 外・短期 |
-| M-5 | M-4 が両構成とも成功した後に限り、作業ツリーの両構成の `.terraform` を消す。`.terraform.lock.hcl` は消さない（`infra-terraform.md` D-20） | D-11 ③ | 外 |
-| M-6 | 作業ツリーに実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・`.terraform`）が残っていないことを、**中身を出さない方法（ファイル名だけを列挙する）**で確かめる。bootstrap の state は M-8 まで残る | D-11 | 外 |
+| M-4 | 両構成を、それぞれ外の TF_DATA_DIR のもとで初期化し直す。本体は `init -reconfigure -backend-config=<外の backend 設定ファイル>` とする。bootstrap は、作業ツリーの state のファイル（構成のディレクトリの `terraform.tfstate`）を `<外>/bootstrap/` へ**コピーし**、`-backend-config=path=<外の state>` を与えて init する。その後に、外の変数ファイルを与えて plan し、**No changes になることを確かめる**（外へ写した state が実際のリソースと一致していることの確認）。`-migrate-state` は使わない（L-8） | D-11 ①②③、`infra-terraform.md` AC-2-4・12-53 ③ | 外・短期 |
+| M-5 | M-4 が両構成とも成功した後に限り（bootstrap は plan が No changes になった後に限り）、作業ツリーの両構成の `.terraform` と、作業ツリーの bootstrap の state（とそのバックアップ）を消す。`.terraform.lock.hcl` は消さない（`infra-terraform.md` D-20） | D-11 ②③ | 外 |
+| M-6 | 作業ツリーに実値ファイル（変数ファイル・backend 設定ファイル・plan ファイル・`.terraform`・bootstrap の state とそのバックアップ）が残っていないことを、**中身を出さない方法（ファイル名だけを列挙する）**で確かめる | D-11 | 外 |
 | M-7 | 移し終えた後に、作業ツリーで検査（`make verify`）を回す | ADR 0028 | 人（devcontainer の中） |
-| M-8 | task #221 の実装（`infra/bootstrap` の `backend "local"`）が入った後に、bootstrap を外の TF_DATA_DIR のもとで `-backend-config=path=<外>` を与えて init し、state を外へ移す。移せたことを確かめた後に、作業ツリーの state（とそのバックアップ）を消す | D-11 ②、`infra-terraform.md` AC-2-4 | 外 |
+| M-8 | 欠番（M-4 へ統合した。上の注記） | — | — |
 
-- M-4 が失敗したときは M-5 へ進まない（作業ツリーの `.terraform` を消すと、元の状態へ戻す手掛かりを失う）
-- **M-8 で、`-migrate-state` を使って state を移せるかは確かめていない**（L-8）。移す手段は、task の実装が入った後に実測して決める。決めた手段は本行を現況へ改めて記録する
-- M-8 を行うまで、bootstrap の state は作業ツリーにある。M-7 の `make scan-secrets` がそれを秘密として検出するかは確かめていない（`infra-terraform.md` 12-51）
+- M-4 が失敗したとき、または bootstrap の plan が No changes にならないときは、M-5 へ進まない（作業ツリーの `.terraform` や state を消すと、元の状態へ戻す手掛かりを失う）。state を**移動せずコピーする**のも同じ理由である
+- **bootstrap の state を外へ移す手段は、M-4 の手段（コピーし、`path` を与えて init し、plan が No changes になることを確かめる）だけを確かめた。`-migrate-state` を使って移せるかは確かめていない**（L-8）
+- bootstrap を init するときに `path` を渡し忘れると、state は作業ツリーにできる（「手元の実値ファイルの置き場所」節の bootstrap の state の行）。そのとき M-7 の `make scan-secrets` がそれを秘密として検出するかは確かめていない（`infra-terraform.md` 12-51）
 
 ---
 
@@ -242,7 +241,7 @@ M-8 は task #221 の実装が入るまで行えないため、図では点線�
 | L-5 | **本手順書の参照先の条文番号・節名が改められても、機械は気づかない。** 参照先を改める変更では、本手順書の参照を同じ変更で確かめる |
 | L-6 | **実値ファイルを作業ツリーの外に置くこと（D-11）は機械検査しない。** 検査の事前ガードが拾うのは、構成のディレクトリに置いた、自動で読み込まれる名前の変数ファイルだけである。それ以外の置き間違いは、検査が赤になって気づくことがあるに留まる（`infra-terraform.md` 12-51。**2026-12-21 追加（#218）**） |
 | L-7 | **`TF_DATA_DIR`・`-var-file`・`-backend-config` の付け忘れは、止まる側に倒れるが、対話で値を求められうる**（**2026-12-21 追加（#218）**）。`TF_DATA_DIR` を付け忘れると、作業ツリーの `.terraform` を消した後（M-5）は backend が初期化されておらず plan が止まる。`-var-file` を付け忘れると必須の変数が欠ける（`infra-terraform.md` AC-3-7）。ただし Terraform は、入力を求められる環境では、必須の変数や部分設定の backend の値を対話で求めうる。**付け忘れたまま `terraform init` を通すと、作業ツリーに `.terraform` が作り直される。** 対話で求めずに止める手段（`-input=false` を付ける等）を手順に入れるかは、人間の決定に無く、本手順書は定めない |
-| L-8 | **bootstrap の state を外へ移す手段（M-8）は確かめていない**（**2026-12-21 追加（#218）**）。`backend "local"` の部分設定に `-backend-config=path=` で置き場所を与えられることは、task #221 でダミーの構成について実測した（`infra-terraform.md` 12-53 ③。2026-12-21）。**実際の bootstrap の state を `-migrate-state` で移せるかは確かめていない**。M-8 で人間が確かめ、結果で本行を現況へ改める。**M-8 を行うまで、bootstrap の state は D-11 の置き場所に無い** |
+| L-8 | **bootstrap の state を外へ移す手段は、M-4 の手段だけを確かめた。`-migrate-state` で移せるかは確かめていない**（**2026-12-21 追加（#218）。2026-12-22 に #224 で現況へ改めた**）。`backend "local"` の部分設定に `-backend-config=path=` で置き場所を与えられることは、task #221 でダミーの構成について実測した（`infra-terraform.md` 12-53 ③。2026-12-21）。実際の bootstrap の state については、2026-12-21 の移行で人間がホストで、state のファイルを外の置き場所へコピーしてから `-backend-config=path=` を与えて init し、plan が No changes になることを確かめた（`-migrate-state` は使っていない。出所: Issue #224 本文「やること」1）。**確かめたのはこの1つの手段だけであり、`-migrate-state` を使う手段が働くかは確かめていない** |
 
 ---
 
