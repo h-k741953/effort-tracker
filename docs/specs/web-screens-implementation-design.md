@@ -111,7 +111,7 @@ export function decideLoginScreen(viewer: Viewer): ScreenDecision;        // 6-1
 - `ScreenId` は 6-7 が列挙する画面の識別子である（ログイン画面は 6-7 の外なので含めない）。`help`・`contracts`・`work-trends` は判定の表に現れるだけで、本仕様はそれらのページを設計しない
 - 関数は純粋で、Cookie・状態・稼働実績に触れない（6-9-b）
 - **どのページも（本体が）、描画の最初に `deps.getCurrentViewer()` と `decideScreen`（ログイン画面は `decideLoginScreen`）を呼び、`redirect` なら `next/navigation` の `redirect()` で移す**。ロールを切り替えたときは L-4 が `router.refresh()` でサーバーの描画をやり直すため、同じ判定が働いて 6-8・6-8-a が成り立つ。URL を直接開いたとき（6-9）も同じ経路である。切替のためだけの別の遷移処理をクライアントに持たない
-- 移した後の履歴の扱いは固定しない（`login-ui.md` 8-6）。`redirect()` の既定に従う。`loading.tsx` を置く画面での状態コードと送り方は `ui-shell-links-loading.md` AC-4「転送と状態コード」が持つ
+- 移した後の履歴の扱いは固定しない（`login-ui.md` 8-6）。`redirect()` の既定に従う
 - 判定は画面の出し分けであり認可ではない（`login-ui.md` 8-7）。データの取得の可否は BFF とドメイン API が持つ
 
 ---
@@ -188,7 +188,7 @@ flowchart TD
 | 状態 | 持ち主 | 内容 |
 |---|---|---|
 | 現在のロール | **サーバー**（署名済み Cookie。`resolveViewer` が読む） | props `role` で受け、`RoleSwitcher` の `role` にそのまま渡す。**クライアントでロールを持たない・先回りして書き換えない** |
-| 通信中 | クライアント（`useState`） | 通信中は次の `onChange` を無視する。切替は反転なので（P-3）、二重に送ると元へ戻るため |
+| 通信中 | クライアント（`useState`） | 通信中は次の `onChange` を無視する。切替は反転なので（P-3）、二重に送ると元へ戻るため。通信中の表示は `ui-shell-links-loading.md` 3-14 |
 | 失敗 | クライアント（`useState`） | 失敗したときだけ `ErrorBanner` を出す。理由文は「ロールを切り替えられませんでした。」（出所: 2026-10-29 人間の明示選択（Q-1 = (a)）） |
 
 `requestRoleSwitch(fetchImpl = fetch): Promise<"switched" | "signed-out" | "failed">` は `POST /api/auth/role` を本文なしで送る（ロールを申告しない。`bff-auth-termination.md` 5-5 (ii) と食い違う要求を作らない）。応答の対応は 204 → `switched`、401 → `signed-out`、それ以外の応答・例外 → `failed`。
@@ -291,7 +291,7 @@ flowchart TD
 | `lib/screen-routes.ts`（既存へ追加） | 純粋 | `workMonthPath(contractId, yearMonth)`（C-2）、`thisMonthPath(contractId)`（C-2・W-7）、`ownWorkMonthsPath({ contractId? })`（9-12 の受け口のクエリを組み立てる） | 5-1・9-12・10-9 |
 
 - 表の各ファイルが輸出する関数の形と props は W-8 に置く（今月の入力の経路は W-7）
-- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）。取得中と送信中には、これに加えてローディング表示の共通部品を使う（`ui-shell-links-loading.md` AC-3。部品を足すことは 2026-12-23 人間の決定）
+- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）。取得中・送信中と画面遷移中には、これに加えてローディング表示の共通部品を使う（`ui-shell-links-loading.md` AC-3・AC-4。部品を足すことは 2026-12-23 人間の決定）
 - 遷移はいずれも `next/link` のリンクで行う（行・直近・初回入力・サイドバーの項目と、それらが開く契約の選択肢）。初回入力と「今月の入力」のリンクは勤務月画面を直接指さず、W-7 の経路を指す（Q-10）。遷移は GET だけで、勤務月の状態を変えない（5-2・9-13・10-7）
 
 ### W-2. データを取る側と状態を持つ側
@@ -457,7 +457,7 @@ export default async function ThisMonthPage(props: { searchParams: Promise<ThisM
 - 根拠: Cache Components を使わない構成では、動的なページは `loading.js` の境界が無い限り先読みされない（`apps/web/node_modules/next/dist/docs/01-app/02-guides/prefetching.md` 31〜35 行）。`<Link>` の `prefetch` が既定（`"auto"`／`null`）のとき、動的なルートは最も近い `loading.js` の境界までの一部だけが先読みされる。`prefetch` が `true` なら動的なルートも全体が先読みされる。Partial Prefetching を有効にすると既定が変わる（`apps/web/node_modules/next/dist/docs/01-app/03-api-reference/02-components/link.md` 302〜306 行）。`partialPrefetching` は `cacheComponents` を要する（`.../05-config/01-next-config-js/partialPrefetching.md` 36 行）
 - 担保の形:
   1. `app/this-month/page.tsx` は `export const dynamic = "force-dynamic"` を持つ
-  2. `app/this-month/` とその上（`app/`）に `loading.*` を置かない（ほかの画面のディレクトリに置くことは `ui-shell-links-loading.md` AC-4 が定める。`/this-month` の上位ではないため、本担保を崩さない）
+  2. `app/this-month/` とその上（`app/`）に `loading.*` を置かない
   3. `next.config.ts` で `cacheComponents`・`partialPrefetching` を有効にしない
   4. `/this-month` を指すリンクを描く部品（`components/side-nav.tsx`・`app/_components/initial-entry-action.tsx`）は `next/link` に `prefetch` を渡さない（既定のまま）
 - これらを静的に読むテストで担保する（T-2）。Next が実際に先読みしないことは本番の構成でしか起きず（先読みは本番だけで働く。同 `link.md` 298 行）、テストでは読まない（T-2 の限界）
