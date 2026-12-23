@@ -46,7 +46,7 @@ run "domain_api_role_ssm_and_kms_are_scoped" {
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource != "*"
+    condition     = !contains(try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource]), "*")
     error_message = "kms:Decrypt の文は条件も限定も無い Resource = \"*\" になってはならない（AC-8-3-2）"
   }
 
