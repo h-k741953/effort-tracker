@@ -128,6 +128,7 @@ flowchart TD
   Decide -->|redirect| Default["既定の画面（C-2）"]
   Decide -->|show| SiteHeader["_components/site-header.tsx（サーバー）"]
   Decide -->|show| Entries["_components/login-entries.tsx（サーバー）"]
+  Entries --> SignIn["_components/sign-in-entries.tsx（クライアント）"]
   SiteHeader --> AppHeader["components/app-header.tsx（既存）"]
   SiteHeader --> Controls["_components/header-controls.tsx"]
   Controls --> RoleCtl["_components/role-switch-control.tsx（クライアント）"]
@@ -143,6 +144,7 @@ flowchart TD
 | `app/page.tsx` | サーバー（async。薄い層） | `loginScreen(serverScreenDeps)` を返すだけ（T-0-2）。判定も描画の組み立ても持たない | — |
 | `app/_components/login-screen.tsx` | サーバー（async 関数。依存を引数で受ける） | `loginScreen(deps: ScreenDeps)`。`deps.getCurrentViewer()` が `misconfigured` なら例外を投げる（C-3。Q-4 (ii) = (a)）。それ以外は `decideLoginScreen` が `redirect` なら移し、`show` なら `SiteHeader`（`screen="login"`）と `LoginEntries` を描く | 6-10・6-10-a・9-1 |
 | `app/_components/login-entries.tsx` | サーバー | 3つの入口を出す（L-2） | 1-1・1-2・2-1・2-3・3-1・3-2・4-1・4-3 |
+| `app/_components/sign-in-entries.tsx` | クライアント | 入口 (b)(c) の2つの `<a>` を描き、押したことを覚えて待ち時間の表示を出す（`ui-shell-links-loading.md` 4-11〜4-17。2026-12-23 に #237 で足した。部品を分けることは AI 起案・人間の承認前） | 1-1・2-1・3-1 |
 | `app/_components/site-header.tsx` | サーバー（同期。値は props で受ける） | `AppHeader` の `right` に `HeaderControls` を差し込む。props は `viewer: Viewer`・`theme: Theme`・`screen: "login" \| "app"` | 9-1 |
 | `app/_components/header-controls.tsx` | サーバー | 右側に何を・どの順に出すかを決めて並べる（L-3） | 6-1・6-5・9-2・9-3・9-4・9-6・9-7 |
 | `app/_components/role-switch-control.tsx` | クライアント | ロール切替の通信と画面の更新（L-4） | 6-1・6-2・6-6・6-9-b・7-2・9-5 |
@@ -165,7 +167,7 @@ flowchart TD
 - **(c) の行き先**の出所: 2026-10-29 人間の明示選択（Q-2 = (a) Google の入口も `/api/auth/sign-in` を通す）。**BFF の仕様と実装は変えない**（`bff-auth-termination.md` AC-11-2 (i)・`cognito-oidc.ts` に `identity_provider` を足さない）。Google まで2回押すことは受け入れた
 - **帰結 —— (b) と (c) は行き先で区別できない。** 両者は同じ `href` を持つため、テストは入口を**アクセシブル名で区別する**（「メールアドレスでログイン」と「Google でログイン」がそれぞれちょうど1つあること）。`href` だけを数える・比べる形では、(c) が欠けても (b) が2つあっても見分けられない
 - 3つの入口と、本仕様のほかの節が定めるリンク（L-3 のログイン、W-4 の直近・表の行・初回入力、M-9 の勤務月の一覧）の見た目は `ui-shell-links-loading.md` AC-2 が持つ
-- フォーム・`<input type="password">`・資格情報を受ける欄を置かない（P-1・2-3）。`login-entries.tsx` はサーバー部品のままとし、状態も通信も持たない。中に置くクライアント部品は、(a) のリンクの文字を包むローディング表示だけである（`ui-shell-links-loading.md` 4-2。2026-12-23 に #237 で改めた。AI 起案・人間の承認前。それまで本項は「クライアント部品を持たない」と定めていた）
+- フォーム・`<input type="password">`・資格情報を受ける欄を置かない（P-1・2-3）。`login-entries.tsx` はサーバー部品のままとし、状態も通信も持たない。中に置くクライアント部品は、(a) のリンクの文字を包むローディング表示（`ui-shell-links-loading.md` 4-2）と、(b)(c) の `<a>` を描く `sign-in-entries.tsx`（同 4-12）の2つだけである。`sign-in-entries.tsx` は `export function SignInEntries(): JSX.Element`（`"use client"`）を輸出し、持つ状態は「どちらを押したか」だけで、通信はしない。2026-12-23 に #237 で改めた（それまで本項は「クライアント部品を持たない」と定めていた）。前者は AI 起案で、同日に人間が承認した（同 D-13）。後者は AI 起案・人間の承認前（待ち時間を出すことは人間の決定＝同 D-11）
 - **ログイン失敗の表示（7-1）**: 資格情報・MFA の誤りの提示と再試行は、**Cognito のホストされた画面に任せる**。サインインの戻り（`/api/auth/callback`）で失敗したとき（取消・`state` の不一致等）は、BFF が返す今の 401 の素の応答（`bff-auth-termination.md` 3-4 (i)）のままとする。**ログイン画面は失敗を出さない**（`ErrorBanner` も再試行の導線も持たない）。これは T 節の限界に記録する。`bff-auth-termination.md` は変えない。出所: 2026-10-29 人間の明示選択（Q-3 = (a)）
 - 通信・サーバーエラー（7-2）のうち、この画面が自分で通信するものは無い（入口はいずれも遷移である）
 
@@ -291,7 +293,7 @@ flowchart TD
 | `lib/screen-routes.ts`（既存へ追加） | 純粋 | `workMonthPath(contractId, yearMonth)`（C-2）、`thisMonthPath(contractId)`（C-2・W-7）、`ownWorkMonthsPath({ contractId? })`（9-12 の受け口のクエリを組み立てる） | 5-1・9-12・10-9 |
 
 - 表の各ファイルが輸出する関数の形と props は W-8 に置く（今月の入力の経路は W-7）
-- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）。取得中・送信中と画面遷移中には、これに加えてローディング表示の共通部品を使う（`ui-shell-links-loading.md` AC-3・AC-4。部品を足すことは 2026-12-23 人間の決定）
+- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）。2026-12-23 に #237 で、取得中の項目の形をもう1つ足した（`ui-shell-links-loading.md` 3-16。取得中に出すことは同 D-10 の人間の決定、形は AI 起案・人間の承認前）。取得中・送信中と画面遷移中には、これに加えてローディング表示の共通部品を使う（`ui-shell-links-loading.md` AC-3・AC-4。部品を足すことは 2026-12-23 人間の決定）
 - 遷移はいずれも `next/link` のリンクで行う（行・直近・初回入力・サイドバーの項目と、それらが開く契約の選択肢）。初回入力と「今月の入力」のリンクは勤務月画面を直接指さず、W-7 の経路を指す（Q-10）。遷移は GET だけで、勤務月の状態を変えない（5-2・9-13・10-7）
 
 ### W-2. データを取る側と状態を持つ側
@@ -310,7 +312,7 @@ flowchart TD
 | ページ | クライアント（`useState`） | 1 始まり。条件を変えたら 1 へ戻す（9-9） |
 
 - **条件とページを URL に書き戻さない**（`router.push`・`replace` を呼ばない）。再読み込みすると既定へ戻る。例外は 9-12 の受け口のクエリ `contract` で、ページが読んで初期値として渡す（W-4）
-- 取得中は一覧の領域に `aria-busy="true"` を付け、**領域の外に**ローディング表示を出す（`ui-shell-links-loading.md` 3-9〜3-11）。領域の中には文言を出さない。出所: 取得中に出すことは 2026-12-23 人間の決定（同 D-4）、領域の外に置くことは AI 起案・人間の承認前。それまで本項は、取得中に何も表示しないと定めていた
+- 取得中は一覧の領域に `aria-busy="true"` を付け、**領域の外に**ローディング表示を出す（`ui-shell-links-loading.md` 3-9〜3-11）。領域の中には文言を出さない。出所: 取得中に出すことは 2026-12-23 人間の決定（同 D-4）、領域の外に置くことは AI 起案で、同日に人間が承認した（同 D-13）。それまで本項は、取得中に何も表示しないと定めていた
 - 応答の分類（`work-month-list-client.ts`）: 200 → `ok`、401 と 403 → `refresh`、それ以外の応答（429 を含む）・例外 → `failed`。`refresh` は L-4 と同じく `router.refresh()` を呼び、区分の判定をサーバーに任せる（C-4。別タブでのロール切替やセッションの失効のあと、開けない画面から既定の画面へ移る）。`failed` は `ErrorBanner` に `onRetry` を付けて出し、再試行は同じ GET をやり直すだけである（7-3）
 
 ### W-3. 取得と絞り込みの置き場
@@ -387,8 +389,8 @@ flowchart TD
 - `current` は開いている画面のキー（`this-month` / `own-work-months` / `contracts` / `work-trends` / `pending-approvals` / `demo-work-months` / `help`）。一覧の3画面はそれぞれのキーを渡す。勤務月画面での選び方（10-5 の後半）は M-10 が決め、同じ関数へキーを渡す
 - 項目の集合・文言・並びは 10-2〜10-4・10-6 をそのまま表にする（最下部の「ヘルプ」は `footerItems`）。承認担当者一覧の項目を作らない（10-4-a）
 - `href`: 本人の勤務月一覧・承認待ち一覧・デモ勤務月群・ヘルプ・契約一覧・稼働の推移は C-2。ヘルプ・契約一覧・稼働の推移はページが入るまで行き先が 404 になるが、項目は 10-2〜10-4 どおり出す。出所: 2026-10-29 人間の明示選択（Q-7 = (a)）
-- **今月の入力**（技術者だけ）: `thisMonth` は `thisMonthEntry(自分の契約)` の結果で、`{ kind: "hidden" }`・`{ kind: "link"; href }`・`{ kind: "choice"; options: { label; href }[] }` のいずれか。`app-side-nav.tsx` が R-10 で自分の契約を取り、0件なら `hidden`（10-9-d）、1件ならその契約の `thisMonthPath`（W-7）の `link`（10-9-a）、2件以上なら `choice`（10-9-b）。`choice` の `options` は R-10 の `items` の全部を応答の順のまま並べ、`label` は契約表示名、`href` はその契約の `thisMonthPath` とする（10-9-c。契約期間で絞らない）。取得中と取得の失敗のときは `hidden` とする（AI 起案）。行き先に年月を含めないのは、当月を押された時点でサーバーが決めるためである。出所: 2026-10-29 人間の明示選択（Q-10 = 「今月の入力」と初回入力のリンクは年月を含まない経路を行き先にする。`SideNav` はリンク（`href`）のまま。`design-system.md` 6-13 は再改定しない）
-  - `sideNavItems` は `link` を `SideNavItem` の `{ label: "今月の入力", href, current }` に、`choice` を選択肢を開く項目 `{ label: "今月の入力", options, current }` に写す。`SideNav` が「今月の入力」の下に契約の選択肢を開く（`design-system.md` 6-13-v）。**選択の画面は挟まない**。出所: 2026-10-29 人間の明示選択（Q-8 = 契約が複数あるときは SideNav の「今月の入力」の下に契約の選択肢を開く。選択の画面を挟まないため `docs/rules/scope.md`「列挙に無い画面は加えない」に当たらない）
+- **今月の入力**（技術者だけ）: `thisMonth` は `thisMonthEntry(自分の契約)` の結果で、`{ kind: "hidden" }`・`{ kind: "link"; href }`・`{ kind: "choice"; options: { label; href }[] }` のいずれか。`app-side-nav.tsx` が R-10 で自分の契約を取り、0件なら `hidden`（10-9-d）、1件ならその契約の `thisMonthPath`（W-7）の `link`（10-9-a）、2件以上なら `choice`（10-9-b）。`choice` の `options` は R-10 の `items` の全部を応答の順のまま並べ、`label` は契約表示名、`href` はその契約の `thisMonthPath` とする（10-9-c。契約期間で絞らない）。取得の失敗（401・403 を含む）のときは `hidden` とする（AI 起案）。**取得中は `{ kind: "loading" }` とし、同じ位置に「読み込み中」を出す**（要求は `ui-shell-links-loading.md` 3-15〜3-21。2026-12-23 人間の決定＝同 D-10。`loading` の値の形は AI 起案・人間の承認前。それまで取得中も `hidden` としていた）。行き先に年月を含めないのは、当月を押された時点でサーバーが決めるためである。出所: 2026-10-29 人間の明示選択（Q-10 = 「今月の入力」と初回入力のリンクは年月を含まない経路を行き先にする。`SideNav` はリンク（`href`）のまま。`design-system.md` 6-13 は再改定しない）
+  - `sideNavItems` は `link` を `SideNavItem` の `{ label: "今月の入力", href, current }` に、`choice` を選択肢を開く項目 `{ label: "今月の入力", options, current }` に、`loading` を取得中の項目 `{ label: "読み込み中", loading: true, current: false }` に写す。`SideNav` が「今月の入力」の下に契約の選択肢を開く（`design-system.md` 6-13-v）。**選択の画面は挟まない**。出所: 2026-10-29 人間の明示選択（Q-8 = 契約が複数あるときは SideNav の「今月の入力」の下に契約の選択肢を開く。選択の画面を挟まないため `docs/rules/scope.md`「列挙に無い画面は加えない」に当たらない）
   - **契約が0件の技術者には「今月の入力」を出さない**（10-9-d。押すと行き止まりになる導線を作らない）。出所: 2026-10-29 人間の明示選択（Q-8 付随）
 - **当月の決め方**: サイドバーと初回入力は当月を持たない。当月は W-7 の経路が、押された時点で決める。**月の境目に合わせたタイマーで描き直す設計は取り下げた**。出所: 2026-10-29 人間の明示選択（Q-10）
 - 選択中は `current` に対応する項目だけ（10-5）
@@ -535,12 +537,15 @@ export function thisMonthEntry(contracts: readonly ContractSummary[]): ThisMonth
 export type SideNavCurrent =
   | "this-month" | "own-work-months" | "contracts" | "work-trends"
   | "pending-approvals" | "demo-work-months" | "help";
+export type SideNavThisMonth = ThisMonthEntry | { kind: "loading" }; // loading は R-10 の取得中（ui-shell-links-loading.md 3-15）
 export function sideNavItems(params: {
   viewer: Viewer;
   current: SideNavCurrent;
-  thisMonth: ThisMonthEntry;
-}): { items: SideNavItem[]; footerItems: SideNavItem[] }; // SideNavItem は components/side-nav.tsx（design-system.md 6-13 の2つの形）
+  thisMonth: SideNavThisMonth;
+}): { items: SideNavItem[]; footerItems: SideNavItem[] }; // SideNavItem は components/side-nav.tsx（design-system.md 6-13 の2つの形と、ui-shell-links-loading.md 3-16 の取得中の形）
 ```
+
+- 取得中を `ThisMonthEntry` に足さず `SideNavThisMonth` に分けるのは、`thisMonthEntry` が契約の列を受けた後の結果だけを返し、`InitialEntryAction` も同じ型を受けるためである（取得中は渡らない）。2026-12-23 に #237 で足した（AI 起案・人間の承認前）
 
 ```ts
 // app/_components の props
@@ -865,6 +870,7 @@ flowchart TD
 | 技術者 | それ以外（他人の契約・当月でない・`ownContracts` が `undefined`＝取得中か取得の失敗・`now` が `undefined`＝取得の前） | `own-work-months` |
 
 - 取得中・取得の失敗を `own-work-months` とするのは AI 起案（取得の後に `this-month` へ変わりうる）。開いたまま JST の月の境目を越えても描き直さない（W-6 の Q-10 と同じ。限界）
+- 区分が技術者でなくなったら、契約の列と時刻を捨てる。技術者へ戻ったときは「取得の前」から始め、`own-work-months` を返す（`ui-shell-links-loading.md` 3-20。2026-12-23 に #237 で足した。AI 起案・人間の承認前）
 
 **ゲストの閲覧**（1-8・AC-3 ⑤、一覧 UI 3-2）: ゲストの `WorkMonthView` は R-1 だけを呼び（`WorkMonthView` はどの区分でも R-10 を呼ばない＝M-3。ゲストの `AppSideNav` も R-10 を呼ばない）、操作要素を1つも出さない。ゲストの注記（M-5）を出す。ヘッダーの右側は L-3 の `app` の行（テーマ切替 → ログインへのリンク）
 
@@ -1049,7 +1055,7 @@ export function ReviewActions(props: { busy: boolean; sending?: boolean; onAppro
 
 - `DailyRecordForm` の初期値は `cell.record` があれば `formFromRecord`、無ければ `NEW_TIME_ENTRY_FORM`。`cell.future` が真なら M-7 の未来の日の形で描く。削除は `cell.record` があるときだけ出す
 - `busy` が真の間、保存・削除・締め・承認・差戻しの `onX` を呼ばない。`busy` は、どの区画の操作の通信中でも3つの部品のすべてで真になる
-- `sending` は、その部品の操作の送信中だけ真になり、「送信中」の表示にだけ使う（省略は偽と同じ）。`WorkMonthView` が渡す値と、部品が描く条件は `ui-shell-links-loading.md`「送信中の props」（3-12・3-13）が持つ。2026-12-23 に #237 で足した（AI 起案・人間の承認前）
+- `sending` は、その部品の操作の送信中だけ真になり、「送信中」の表示にだけ使う（省略は偽と同じ）。`WorkMonthView` が渡す値と、部品が描く条件は `ui-shell-links-loading.md`「送信中の props」（3-12・3-13）が持つ。2026-12-23 に #237 で足した（AI 起案。同日に人間が承認した＝同 D-13）
 - `WorkMonthView` の `viewer` はサーバーが解決した `Viewer`（`import type` に限る＝C-1）。`router.refresh()` は `next/navigation` の `useRouter` から取る。`viewer` の区分かロールが変わったら R-1 を取り直す（M-2）。本人かは `ok` の `ownership` だけから得る（M-3）。`workMonthNote` に渡す `justClosed` は、R-1 を取り直すときに偽へ戻した値である（M-2）
 - `AppSideNav` は描画中に `new Date()` を呼ばない。`workMonthSideNavCurrent` の `now` には、R-10 を取る effect の中で読んで状態に持った時刻を渡し、持つ前は `undefined` を渡す（M-10）
 - `WorkMonthView` の「勤務月を表示できません」のリンクの行き先は `defaultScreenPath(viewer)`（C-4。M-9）
@@ -1154,8 +1160,8 @@ AC 番号は、ことわりの無いものは `work-month-listing-ui.md` のも�
 | `apps/web/src/lib/jst-month.test.ts` | 10-9 | `currentJstYearMonth` の境界: `2026-10-31T14:59:59Z` → `2026-10`、`2026-10-31T15:00:00Z` → `2026-11`、年をまたぐ `2026-12-31T14:59:59Z` → `2026-12`、`2026-12-31T15:00:00Z` → `2027-01` |
 | `apps/web/src/lib/screen-routes.test.ts` | 5-1・9-12・10-9 | `workMonthPath` が各セグメントを符号化する、`ownWorkMonthsPath({ contractId })` がクエリ `contract` を持つ・指定が無ければクエリを持たない。`thisMonthPath("c-001")` が `/this-month?contract=c-001` と一致する（パス `/this-month` とクエリ `contract` だけを持ち、年月を含まない）。契約 ID に `&`・`=`・`/` を含めても、クエリ `contract` の値1つとして復号でき、別のパラメータを生じない（C-2。パスとクエリの名前は AI 起案。2026-11-05 人間が PR #156 のマージ時に承認（AskUserQuestion で明示選択））。ヘルプ・契約一覧・稼働の推移のパスが `/help`・`/contracts`・`/work-trends`（C-2。Q-7 = (a)） |
 | `apps/web/src/lib/this-month-entry.test.ts` | 6-2・7-1・10-9-a・10-9-b・10-9-c・10-9-d | 契約0件 → `hidden`、1件 → `link`（その契約の `thisMonthPath`）、2件と3件 → `choice`（`options` の数が契約の数と同じ、並びが入力の順、`label` が契約表示名、`href` がそれぞれの契約の `thisMonthPath`）。入力の契約を除かない（10-9-c。契約期間で絞らない）。`thisMonthEntry` は年月を引数に取らない（Q-10） |
-| `apps/web/src/lib/side-nav-items.test.ts` | 10-2・10-3・10-4・10-4-a・10-5（一覧の3画面）・10-6・10-9-a〜10-9-d | 区分3種 × 開いている画面のキーの表で、項目の文言・並び・`footerItems`・`current` がちょうど1つ真であることを読む。`href` は C-2 の6つ（ヘルプ・契約一覧・稼働の推移を含む）。承認者・ゲストに「今月の入力」が無い。技術者で `thisMonth` が `hidden` のとき「今月の入力」が無く、`link` のとき `href` を持つ項目、`choice` のとき `href` を持たず `options` を持つ項目になる |
-| `apps/web/src/app/_components/app-side-nav.test.tsx` | 10-1・10-7・10-9-a・10-9-b・10-9-c・10-9-d・10-9-g | 技術者で契約1件 → 「今月の入力」がリンクで、行き先がその契約の `thisMonthPath`（W-7）。契約2件 → 「今月の入力」が `button` のロールで `aria-expanded="false"`、押す前に「今月の入力」の選択肢のリンク（`thisMonthPath` を指すもの）も勤務月画面へのリンクも文書に無い（10-9-b）、押すと契約表示名の `link` が契約の数だけ R-10 の順で現れ、それぞれがその契約の `thisMonthPath` を指す（10-9-c）。0件・取得の失敗 → 「今月の入力」が無い（10-9-d）。承認者・ゲストは契約を取得しない（`fetch` が呼ばれない）。開閉と描画で GET 以外を送らない（10-7・10-9-g）。描画したまま時計を JST の月の境目（`2026-10-31T15:00:00Z`）の前後へ進めても、行き先の文字列が変わらない（行き先は年月を含まない。Q-10） |
+| `apps/web/src/lib/side-nav-items.test.ts` | 10-2・10-3・10-4・10-4-a・10-5（一覧の3画面）・10-6・10-9-a〜10-9-d | 区分3種 × 開いている画面のキーの表で、項目の文言・並び・`footerItems`・`current` がちょうど1つ真であることを読む。`href` は C-2 の6つ（ヘルプ・契約一覧・稼働の推移を含む）。承認者・ゲストに「今月の入力」が無い。技術者で `thisMonth` が `hidden` のとき「今月の入力」が無く、`link` のとき `href` を持つ項目、`choice` のとき `href` を持たず `options` を持つ項目になる。`loading` のときは `ui-shell-links-loading.md` AC-5 が持つ |
+| `apps/web/src/app/_components/app-side-nav.test.tsx` | 10-1・10-7・10-9-a・10-9-b・10-9-c・10-9-d・10-9-g | 技術者で契約1件 → 「今月の入力」がリンクで、行き先がその契約の `thisMonthPath`（W-7）。契約2件 → 「今月の入力」が `button` のロールで `aria-expanded="false"`、押す前に「今月の入力」の選択肢のリンク（`thisMonthPath` を指すもの）も勤務月画面へのリンクも文書に無い（10-9-b）、押すと契約表示名の `link` が契約の数だけ R-10 の順で現れ、それぞれがその契約の `thisMonthPath` を指す（10-9-c）。0件・取得の失敗 → 「今月の入力」が無い（10-9-d）。承認者・ゲストは契約を取得しない（`fetch` が呼ばれない）。開閉と描画で GET 以外を送らない（10-7・10-9-g）。描画したまま時計を JST の月の境目（`2026-10-31T15:00:00Z`）の前後へ進めても、行き先の文字列が変わらない（行き先は年月を含まない。Q-10）。取得中の表示は `ui-shell-links-loading.md` AC-5 が持つ |
 | `apps/web/src/components/side-nav.test.tsx`（既存へ追加） | `design-system.md` 6-13-iii・6-13-v（10-6-q） | 10-6-q の追記どおり。`href` を持つ項目と `options` を持つ項目を混ぜた描画で、閉じた並び・`button` の名・`aria-expanded`・開いた後の選択肢の `link` の数・順・名・`href`・位置・再び押して閉じること、`current` が真のとき `button` に `aria-current="page"` |
 | `apps/web/src/components/side-nav-marker-color.test.tsx`（既存へ追加） | `design-system.md` 6-13-iv（10-3-p） | 10-3-p の追記どおり。`options` を持つ項目を1つ加えた閉じた描画で、その `button` の丸印を読み、(iii) を `link` と `button` の数の和で読む。改定前の2通りの描画は変えない |
 | `apps/web/src/app/_components/work-month-table.test.tsx` | 1-2・2-3・5-1 | 各行に契約表示名・「YYYY年M月」・状態バッジ、リンクの文言「開く」とアクセシブル名「`<契約表示名>` × `<対象年月>`を開く」と行き先（`workMonthPath`） |
