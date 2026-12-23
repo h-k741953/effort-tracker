@@ -17,6 +17,8 @@
 #          ターゲットとして持つ（AC-9-3 と同型）。引数なしで実行でき、
 #          make help に説明が出る。生成物はコミットしない。Terraform の中で
 #          ビルドしない
+#   AC-9-20 本テストは作業ツリーの lambda-artifacts/ を作成・変更・削除しない
+#          （検査の成否によらない。Issue #242）
 #
 # 【実測済みの欠陥（C-2）】
 #   本テスト作成時点で Makefile にも .gitignore にも zip / GOOS / GOARCH は
@@ -43,7 +45,12 @@
 #         (d) そのエントリが Linux の ELF 実行ファイルで実行権限を持つこと、
 #         (e) ドメイン API 側と遮断 Lambda 側の zip パスが異なること、
 #         (f) 生成された zip のパスが .gitignore で無視されること
-#             （`git check-ignore` で実測。パターン文字列の一致では見ない）。
+#             （`git check-ignore` で実測。パターン文字列の一致では見ない）、
+#         (g) すべての検査の前と後で、作業ツリーの lambda-artifacts/ の状態
+#             （自身と配下のエントリの集合・種別・権限・更新時刻・ファイルの
+#             内容。無い状態を含む）が同じであること（AC-9-20 ④）。
+#             前後の2時点しか比べないため、途中で触れて元へ戻す形は拾わない
+#             （12-57）。
 #   しない: infra/terraform 側の *.tf がビルド・zip 作成を内部で行っていない
 #         ことの検査（AC-9-3 後段・AC-4-5）。infra/ は本 Issue の別工程が
 #         並行して編集中であり、そちら側の内容に本テストの成否を結び付ける
@@ -74,6 +81,35 @@ ng() {
 }
 
 echo "==> test-makefile-lambda-package"
+
+# --- 作業ツリーの lambda-artifacts/ の状態を記録する（AC-9-20 ④） ------------
+# snapshot_artifacts <出力先>
+# 標準エラーは <出力先>.err に残す。記録できなければ非 0 を返す（読めずに
+# 空になった記録どうしが一致して緑になることを防ぐ）。
+snapshot_artifacts() {
+  local out="$1"
+  (
+    cd "$REPO_ROOT" || exit 1
+    if [ ! -e lambda-artifacts ] && [ ! -L lambda-artifacts ]; then
+      echo "absent lambda-artifacts"
+      exit 0
+    fi
+    starts=(lambda-artifacts)
+    # シンボリックリンクなら、リンク自体に加えて指し先の中身も記録する。
+    if [ -L lambda-artifacts ] && [ -d lambda-artifacts ]; then
+      starts+=(lambda-artifacts/)
+    fi
+    find "${starts[@]}" -printf '%p type=%y mode=%m mtime=%T@ link=%l\n' |
+      LC_ALL=C sort || exit 1
+    find "${starts[@]}" -type f -print0 |
+      LC_ALL=C sort -z | xargs -0 -r sha256sum -- || exit 1
+  ) >"$out" 2>"${out}.err"
+}
+
+artifacts_before="${WORK}/artifacts.before"
+artifacts_after="${WORK}/artifacts.after"
+snapshot_artifacts "$artifacts_before"
+artifacts_before_rc=$?
 
 # --- Makefile のターゲットをブロック単位で読み出す --------------------------
 # ターゲット定義行（行頭・タブなし・"name: ..." の形）を見出しとし、
@@ -291,6 +327,25 @@ check_zip_artifact() {
 
 check_zip_artifact "ドメイン API" "$domain_target" "$domain_zip"
 check_zip_artifact "遮断 Lambda" "$killswitch_target" "$killswitch_zip"
+
+# --- 検査の前後で作業ツリーの lambda-artifacts/ が同じこと（AC-9-20 ④） ------
+# ここより上の検査は失敗しても中断しないため、成否によらずここへ到達する。
+snapshot_artifacts "$artifacts_after"
+artifacts_after_rc=$?
+artifacts_label="作業ツリーの lambda-artifacts/ が検査の前後で変わらない（AC-9-20）"
+if [ "$artifacts_before_rc" -ne 0 ] || [ "$artifacts_after_rc" -ne 0 ]; then
+  mapfile -t detail < <(cat "${artifacts_before}.err" "${artifacts_after}.err")
+  ng "$artifacts_label" \
+    "expected: lambda-artifacts/ の状態を検査の前後で記録できる" \
+    "actual: 記録に失敗（前: exit $artifacts_before_rc / 後: exit $artifacts_after_rc）" \
+    "${detail[@]}"
+elif cmp -s "$artifacts_before" "$artifacts_after"; then
+  ok "$artifacts_label"
+else
+  mapfile -t detail < <(diff -u --label 検査の前 --label 検査の後 \
+    "$artifacts_before" "$artifacts_after")
+  ng "$artifacts_label" "${detail[@]}"
+fi
 
 echo ""
 if [ "$fail" -ne 0 ]; then
