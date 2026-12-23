@@ -165,7 +165,7 @@ flowchart TD
 - **(c) の行き先**の出所: 2026-10-29 人間の明示選択（Q-2 = (a) Google の入口も `/api/auth/sign-in` を通す）。**BFF の仕様と実装は変えない**（`bff-auth-termination.md` AC-11-2 (i)・`cognito-oidc.ts` に `identity_provider` を足さない）。Google まで2回押すことは受け入れた
 - **帰結 —— (b) と (c) は行き先で区別できない。** 両者は同じ `href` を持つため、テストは入口を**アクセシブル名で区別する**（「メールアドレスでログイン」と「Google でログイン」がそれぞれちょうど1つあること）。`href` だけを数える・比べる形では、(c) が欠けても (b) が2つあっても見分けられない
 - 3つの入口と、本仕様のほかの節が定めるリンク（L-3 のログイン、W-4 の直近・表の行・初回入力、M-9 の勤務月の一覧）の見た目は `ui-shell-links-loading.md` AC-2 が持つ
-- フォーム・`<input type="password">`・資格情報を受ける欄を置かない（P-1・2-3）。クライアント部品を持たない
+- フォーム・`<input type="password">`・資格情報を受ける欄を置かない（P-1・2-3）。`login-entries.tsx` はサーバー部品のままとし、状態も通信も持たない。中に置くクライアント部品は、(a) のリンクの文字を包むローディング表示だけである（`ui-shell-links-loading.md` 4-2。2026-12-23 に #237 で改めた。AI 起案・人間の承認前。それまで本項は「クライアント部品を持たない」と定めていた）
 - **ログイン失敗の表示（7-1）**: 資格情報・MFA の誤りの提示と再試行は、**Cognito のホストされた画面に任せる**。サインインの戻り（`/api/auth/callback`）で失敗したとき（取消・`state` の不一致等）は、BFF が返す今の 401 の素の応答（`bff-auth-termination.md` 3-4 (i)）のままとする。**ログイン画面は失敗を出さない**（`ErrorBanner` も再試行の導線も持たない）。これは T 節の限界に記録する。`bff-auth-termination.md` は変えない。出所: 2026-10-29 人間の明示選択（Q-3 = (a)）
 - 通信・サーバーエラー（7-2）のうち、この画面が自分で通信するものは無い（入口はいずれも遷移である）
 
@@ -626,7 +626,7 @@ flowchart TD
 | `lib/side-nav-items.ts`（既存へ追加） | 純粋 | `workMonthSideNavCurrent`（M-10） | 一覧 UI 10-5 |
 | `app/_components/app-side-nav.tsx`・`app-shell.tsx`（既存へ追加） | — | `current` に `WorkMonthLocation` を受ける（M-10・M-11） | 一覧 UI 10-5 |
 
-- `_components` に置くのは P-6 のため。既存部品で使うのは `Card`・`StatusBadge`・`SelectField`・`Button`・`EmptyState`・`ErrorBanner`・`FieldError`・`ConfirmDialog`（と `AppShell` 経由の `SideNav`・`AppHeader`）で、**部品の props を変えない**。可否は呼び出し側の条件レンダリングで表し、部品に状態・操作者種別を渡さない（`design-system.md` 7-2）
+- `_components` に置くのは P-6 のため。既存部品で使うのは `Card`・`StatusBadge`・`SelectField`・`Button`・`EmptyState`・`ErrorBanner`・`FieldError`・`ConfirmDialog`（と `AppShell` 経由の `SideNav`・`AppHeader`）で、**部品の props を変えない**。取得中・送信中と画面遷移中には、これに加えてローディング表示の共通部品を使う（W-1 の同じ項と同じ）。可否は呼び出し側の条件レンダリングで表し、部品に状態・操作者種別を渡さない（`design-system.md` 7-2）
 - ページ・`_components` は `lambda-client` を輸入しない（C-1）
 - パスは C-2 のまま変えない（AI 起案。2026-11-05 人間が PR #156 のマージ時に承認（AskUserQuestion で明示選択））
 
@@ -790,6 +790,7 @@ flowchart TD
 - **編集**（入力 UI 5-1）: 実績のある日を選ぶと `formFromRecord(record)` を初期値にする（休憩が `null` なら「休憩あり」を外す）。新しい日の初期値は `NEW_TIME_ENTRY_FORM`（開始・終了は未選択、休憩あり 12:00〜13:00）。出所: ハンドオフ 315 行（入力 UI 3-5 は初期値を固定しない）
 - 保存の成功の後も同じ日を選んだままにし、フォームは保存した値のまま `tried` を戻す。削除の成功の後は `NEW_TIME_ENTRY_FORM` へ戻す。出所: ハンドオフ 480・482 行
 - 削除に確認ステップを置かない（入力 UI AC-6 が要求せず、ハンドオフ 231 行も置かない）
+- 保存・削除の送信中だけ、操作の並びの直後にローディング表示が加わる。未来の日の形には加わらない（`ui-shell-links-loading.md` 3-12・「送信中の props」）
 
 ### M-8. 締め・承認・差戻し（`work-month-operations.tsx`）
 
@@ -802,6 +803,7 @@ flowchart TD
 | 差戻しの確認 | 承認 UI 10-9-b の行のとおり（`confirmVariant`「danger」）。理由の入力欄を置かない | 承認 UI 10-9-b | 承認 UI 10-2・10-2-a・10-5・2-1 |
 
 - 確認で承諾すると、締めは R-7、承認は R-8、差戻しは R-9 を**ちょうど1回**送る（本文なし）。取消（部品の取消の操作・Esc）なら何も送らず、状態を変えない（締め UI 2-3、承認 UI 10-4）
+- 締め・承認・差戻しの送信中だけ、その区画の `Card` の中、操作ボタンの並びの直後にローディング表示が加わる（`ui-shell-links-loading.md` 3-12・「送信中の props」）
 - 締めを取り消す・下書きへ戻す操作を、どの状態・区分にも置かない（締め UI AC-4）
 - 成功の応答で置き換えると、状態バッジ・超過／不足・出す操作が M-4・M-5 のとおり変わる（締め UI AC-3、承認 UI AC-4・AC-5）。締めの成功の後は「締めた直後」を真にする（注記だけに効く）
 
@@ -1036,16 +1038,18 @@ export function WorkMonthCalendar(props: {
 export function DailyRecordForm(props: {                                                     // "use client"。親が key={`${date}:${record === undefined ? "new" : "saved"}`} を渡す（M-2 の注記。AI 起案。2026-11-05 人間が PR #156 のマージ時に承認（AskUserQuestion で明示選択））
   cell: Extract<CalendarCell, { kind: "day" }>;
   busy: boolean;
+  sending?: boolean;                                                                         // 保存・削除の送信中（下の注記）
   onSave: (input: DailyRecordInput) => void;
   onDelete: () => void;
   onClose: () => void;
 }): JSX.Element;
-export function CloseAction(props: { yearMonth: string; busy: boolean; onConfirm: () => void }): JSX.Element;                      // "use client"
-export function ReviewActions(props: { busy: boolean; onApprove: () => void; onReject: () => void }): JSX.Element;                 // "use client"
+export function CloseAction(props: { yearMonth: string; busy: boolean; sending?: boolean; onConfirm: () => void }): JSX.Element;   // "use client"。sending は締めの送信中
+export function ReviewActions(props: { busy: boolean; sending?: boolean; onApprove: () => void; onReject: () => void }): JSX.Element; // "use client"。sending は承認・差戻しの送信中
 ```
 
 - `DailyRecordForm` の初期値は `cell.record` があれば `formFromRecord`、無ければ `NEW_TIME_ENTRY_FORM`。`cell.future` が真なら M-7 の未来の日の形で描く。削除は `cell.record` があるときだけ出す
-- `busy` が真の間、保存・削除・締め・承認・差戻しの `onX` を呼ばない
+- `busy` が真の間、保存・削除・締め・承認・差戻しの `onX` を呼ばない。`busy` は、どの区画の操作の通信中でも3つの部品のすべてで真になる
+- `sending` は、その部品の操作の送信中だけ真になり、「送信中」の表示にだけ使う（省略は偽と同じ）。`WorkMonthView` が渡す値と、部品が描く条件は `ui-shell-links-loading.md`「送信中の props」（3-12・3-13）が持つ。2026-12-23 に #237 で足した（AI 起案・人間の承認前）
 - `WorkMonthView` の `viewer` はサーバーが解決した `Viewer`（`import type` に限る＝C-1）。`router.refresh()` は `next/navigation` の `useRouter` から取る。`viewer` の区分かロールが変わったら R-1 を取り直す（M-2）。本人かは `ok` の `ownership` だけから得る（M-3）。`workMonthNote` に渡す `justClosed` は、R-1 を取り直すときに偽へ戻した値である（M-2）
 - `AppSideNav` は描画中に `new Date()` を呼ばない。`workMonthSideNavCurrent` の `now` には、R-10 を取る effect の中で読んで状態に持った時刻を渡し、持つ前は `undefined` を渡す（M-10）
 - `WorkMonthView` の「勤務月を表示できません」のリンクの行き先は `defaultScreenPath(viewer)`（C-4。M-9）
