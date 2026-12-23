@@ -111,7 +111,7 @@ export function decideLoginScreen(viewer: Viewer): ScreenDecision;        // 6-1
 - `ScreenId` は 6-7 が列挙する画面の識別子である（ログイン画面は 6-7 の外なので含めない）。`help`・`contracts`・`work-trends` は判定の表に現れるだけで、本仕様はそれらのページを設計しない
 - 関数は純粋で、Cookie・状態・稼働実績に触れない（6-9-b）
 - **どのページも（本体が）、描画の最初に `deps.getCurrentViewer()` と `decideScreen`（ログイン画面は `decideLoginScreen`）を呼び、`redirect` なら `next/navigation` の `redirect()` で移す**。ロールを切り替えたときは L-4 が `router.refresh()` でサーバーの描画をやり直すため、同じ判定が働いて 6-8・6-8-a が成り立つ。URL を直接開いたとき（6-9）も同じ経路である。切替のためだけの別の遷移処理をクライアントに持たない
-- 移した後の履歴の扱いは固定しない（`login-ui.md` 8-6）。`redirect()` の既定に従う
+- 移した後の履歴の扱いは固定しない（`login-ui.md` 8-6）。`redirect()` の既定に従う。`loading.tsx` を置く画面での状態コードと送り方は `ui-shell-links-loading.md` AC-4「転送と状態コード」が持つ
 - 判定は画面の出し分けであり認可ではない（`login-ui.md` 8-7）。データの取得の可否は BFF とドメイン API が持つ
 
 ---
@@ -164,6 +164,7 @@ flowchart TD
 - **文言**の出所: 2026-10-29 人間の明示選択（Q-1 = (a) ハンドオフどおり。ただし (b) に「・新規登録」を付けない）。テストはこの文言でアクセシブル名を引く
 - **(c) の行き先**の出所: 2026-10-29 人間の明示選択（Q-2 = (a) Google の入口も `/api/auth/sign-in` を通す）。**BFF の仕様と実装は変えない**（`bff-auth-termination.md` AC-11-2 (i)・`cognito-oidc.ts` に `identity_provider` を足さない）。Google まで2回押すことは受け入れた
 - **帰結 —— (b) と (c) は行き先で区別できない。** 両者は同じ `href` を持つため、テストは入口を**アクセシブル名で区別する**（「メールアドレスでログイン」と「Google でログイン」がそれぞれちょうど1つあること）。`href` だけを数える・比べる形では、(c) が欠けても (b) が2つあっても見分けられない
+- 3つの入口と、本仕様のほかの節が定めるリンク（L-3 のログイン、W-4 の直近・表の行・初回入力、M-9 の勤務月の一覧）の見た目は `ui-shell-links-loading.md` AC-2 が持つ
 - フォーム・`<input type="password">`・資格情報を受ける欄を置かない（P-1・2-3）。クライアント部品を持たない
 - **ログイン失敗の表示（7-1）**: 資格情報・MFA の誤りの提示と再試行は、**Cognito のホストされた画面に任せる**。サインインの戻り（`/api/auth/callback`）で失敗したとき（取消・`state` の不一致等）は、BFF が返す今の 401 の素の応答（`bff-auth-termination.md` 3-4 (i)）のままとする。**ログイン画面は失敗を出さない**（`ErrorBanner` も再試行の導線も持たない）。これは T 節の限界に記録する。`bff-auth-termination.md` は変えない。出所: 2026-10-29 人間の明示選択（Q-3 = (a)）
 - 通信・サーバーエラー（7-2）のうち、この画面が自分で通信するものは無い（入口はいずれも遷移である）
@@ -272,7 +273,7 @@ flowchart TD
 | `app/_components/pending-approvals-screen.tsx` | 同上 | `pendingApprovalsScreen(deps)`。同上。画面は `pending-approvals`、中身は `PendingApprovalsView` | 2-4・3-3 |
 | `app/_components/demo-work-months-screen.tsx` | 同上 | `demoWorkMonthsScreen(deps)`。同上。画面は `demo-work-months`、中身は `DemoWorkMonthsView` | 3-1・3-3 |
 | `app/_lib/screen-deps.ts` | サーバー専用 | 型 `ScreenDeps` と本物の依存 `serverScreenDeps`（T-0-2）。型 `ThisMonthDeps` と本物の依存 `serverThisMonthDeps`（W-7） | — |
-| `app/_components/app-shell.tsx` | サーバー（同期。値は props で受ける） | `SiteHeader`（`screen="app"`）・`AppSideNav`・`<main>` を並べる。ログイン画面からは使わない。画面3 も使う | 10-1 |
+| `app/_components/app-shell.tsx` | サーバー（同期。値は props で受ける） | `SiteHeader`（`screen="app"`）・`AppSideNav`・`<main>` を並べる。ログイン画面からは使わない。画面3 も使う。メニューとヘッダーを固定し本文だけをスクロールさせる配置は `ui-shell-links-loading.md` AC-1 | 10-1 |
 | `app/_components/app-side-nav.tsx` | クライアント | 技術者のとき自分の契約を取得し、`thisMonthEntry` と `sideNavItems`（W-6）で項目を決めて `SideNav` へ渡す | 10-1〜10-9-g |
 | `app/_components/own-work-months-view.tsx` | クライアント | 本人一覧の取得・絞り込み・ページ・表示（W-4） | AC-1・AC-4・AC-5・AC-6・7-1・7-3・AC-9 |
 | `app/_components/pending-approvals-view.tsx` | クライアント | 承認待ち一覧（W-5） | AC-2・AC-4・AC-5・7-2・7-3・AC-9 |
@@ -290,7 +291,7 @@ flowchart TD
 | `lib/screen-routes.ts`（既存へ追加） | 純粋 | `workMonthPath(contractId, yearMonth)`（C-2）、`thisMonthPath(contractId)`（C-2・W-7）、`ownWorkMonthsPath({ contractId? })`（9-12 の受け口のクエリを組み立てる） | 5-1・9-12・10-9 |
 
 - 表の各ファイルが輸出する関数の形と props は W-8 に置く（今月の入力の経路は W-7）
-- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）
+- `_components` に置くのは P-6 のため（`src/components/` の台帳を増やさない）。既存部品で使うのは `SideNav`・`Card`・`StatusBadge`・`SelectField`・`Button`・`Pagination`・`EmptyState`・`ErrorBanner`・`AppHeader`（`SiteHeader` 経由）で、**部品の props を変えない**。例外は `SideNav` で、`design-system.md` 6-13 の 2026-10-29 改定（選択肢を開く項目。6-13-v）に従って `components/side-nav.tsx` の `SideNavItem` に形を1つ足す（props のキーは変えない）。出所: 2026-10-29 人間の明示選択（Q-8）。取得中と送信中には、これに加えてローディング表示の共通部品を使う（`ui-shell-links-loading.md` AC-3。部品を足すことは 2026-12-23 人間の決定）
 - 遷移はいずれも `next/link` のリンクで行う（行・直近・初回入力・サイドバーの項目と、それらが開く契約の選択肢）。初回入力と「今月の入力」のリンクは勤務月画面を直接指さず、W-7 の経路を指す（Q-10）。遷移は GET だけで、勤務月の状態を変えない（5-2・9-13・10-7）
 
 ### W-2. データを取る側と状態を持つ側
@@ -309,7 +310,7 @@ flowchart TD
 | ページ | クライアント（`useState`） | 1 始まり。条件を変えたら 1 へ戻す（9-9） |
 
 - **条件とページを URL に書き戻さない**（`router.push`・`replace` を呼ばない）。再読み込みすると既定へ戻る。例外は 9-12 の受け口のクエリ `contract` で、ページが読んで初期値として渡す（W-4）
-- 取得中は一覧の領域に `aria-busy="true"` を付け、文言を出さない（取得中の文言を定める仕様が無いため）
+- 取得中は一覧の領域に `aria-busy="true"` を付け、**領域の外に**ローディング表示を出す（`ui-shell-links-loading.md` 3-9〜3-11）。領域の中には文言を出さない。出所: 取得中に出すことは 2026-12-23 人間の決定（同 D-4）、領域の外に置くことは AI 起案・人間の承認前。それまで本項は、取得中に何も表示しないと定めていた
 - 応答の分類（`work-month-list-client.ts`）: 200 → `ok`、401 と 403 → `refresh`、それ以外の応答（429 を含む）・例外 → `failed`。`refresh` は L-4 と同じく `router.refresh()` を呼び、区分の判定をサーバーに任せる（C-4。別タブでのロール切替やセッションの失効のあと、開けない画面から既定の画面へ移る）。`failed` は `ErrorBanner` に `onRetry` を付けて出し、再試行は同じ GET をやり直すだけである（7-3）
 
 ### W-3. 取得と絞り込みの置き場
@@ -456,7 +457,7 @@ export default async function ThisMonthPage(props: { searchParams: Promise<ThisM
 - 根拠: Cache Components を使わない構成では、動的なページは `loading.js` の境界が無い限り先読みされない（`apps/web/node_modules/next/dist/docs/01-app/02-guides/prefetching.md` 31〜35 行）。`<Link>` の `prefetch` が既定（`"auto"`／`null`）のとき、動的なルートは最も近い `loading.js` の境界までの一部だけが先読みされる。`prefetch` が `true` なら動的なルートも全体が先読みされる。Partial Prefetching を有効にすると既定が変わる（`apps/web/node_modules/next/dist/docs/01-app/03-api-reference/02-components/link.md` 302〜306 行）。`partialPrefetching` は `cacheComponents` を要する（`.../05-config/01-next-config-js/partialPrefetching.md` 36 行）
 - 担保の形:
   1. `app/this-month/page.tsx` は `export const dynamic = "force-dynamic"` を持つ
-  2. `app/this-month/` とその上（`app/`）に `loading.*` を置かない
+  2. `app/this-month/` とその上（`app/`）に `loading.*` を置かない（ほかの画面のディレクトリに置くことは `ui-shell-links-loading.md` AC-4 が定める。`/this-month` の上位ではないため、本担保を崩さない）
   3. `next.config.ts` で `cacheComponents`・`partialPrefetching` を有効にしない
   4. `/this-month` を指すリンクを描く部品（`components/side-nav.tsx`・`app/_components/initial-entry-action.tsx`）は `next/link` に `prefetch` を渡さない（既定のまま）
 - これらを静的に読むテストで担保する（T-2）。Next が実際に先読みしないことは本番の構成でしか起きず（先読みは本番だけで働く。同 `link.md` 298 行）、テストでは読まない（T-2 の限界）
@@ -640,7 +641,7 @@ flowchart TD
 | 本人か | 勤務月と同じ `useState`（`loaded` が持つ） | `Ownership`（`"own"` / `"other"` / `"unknown"`）。最新の表現から `readOwnership` で読む（M-3）。別に状態を持たない。`loaded` でないときは `"unknown"` と同じに扱う |
 | 選んだ日 | クライアント（`useState`） | `YYYY-MM-DD` または `null`。初期値は `null`（ハンドオフ 377 行の既定の選択は採らない） |
 | 入力中の値・保存を押したか | `DailyRecordForm`（`useState`） | `TimeEntryForm` と `tried`。日を選び直したとき、またはその日の実績の有無が変わったときに初期化する（`key` に `` `${日付}:${実績が無ければ "new"、あれば "saved"}` `` を渡す。下の注記） |
-| 通信中 | クライアント（`useState`） | 通信中は次の操作（保存・削除・締め・承認・差戻し）を受けない（二重送信を防ぐ） |
+| 通信中 | クライアント（`useState`） | 通信中は次の操作（保存・削除・締め・承認・差戻し）を受けない（二重送信を防ぐ）。通信中の表示と、どの区画の操作かを持つことは `ui-shell-links-loading.md` 3-12・3-13 |
 | 操作の失敗 | クライアント（`useState`） | 失敗の種別（M-9）。次の操作を始めたら消す |
 | 締めた直後 | クライアント（`useState`） | 締めが成功したら真。注記（M-5）にだけ使う。R-1 を取り直すときに偽へ戻す（下の注記） |
 | 当日 | 描画の時点で `currentJstDate(new Date())` | 未来の日の判定（入力 UI 4-2）に使う |
@@ -653,7 +654,7 @@ flowchart TD
 - **取得の結果は、取得のキー（`viewer` の区分とロール・`contractId`・`yearMonth`）と一緒に持ち、いまのキーと一致しない結果は取得中（`loading`）として扱う（操作要素を出さない）。** 出所: 2026-10-30 人間の決定（PR #156 往復2 の Info を往復3 で直す）。形は AI 起案。キーが区分とロールだけだと、`contractId` か `yearMonth` だけが替わったとき、新しい月を取り直す間も古い月の表現と操作要素が残り、その間の操作が新しい月へ送られるためである。上の行の「`viewer` の区分かロールが変わったら R-1 を取り直す。古い表現の真偽を新しいロールで使い回さない」と同じ考え方を契約・年月へ及ぼすもので、区分かロールが替わったときも、取り直しの結果を反映するまでは古い表現を出さない。結果と一緒に持つキーは、その取得を始めた時点のキーとする
 - **「締めた直後」は、R-1 を取り直すときに偽へ戻す**（AI 起案）。取り直す時点は、409 を受けたとき（上の行）、`viewer` の区分かロールが変わったとき（上の行）、`contractId` か `yearMonth` が変わったときである（取得の失敗からの再試行（M-9）も取り直しだが、締めの成功の後に取得の失敗へ至るのはこの3つのいずれかを経たときだけなので、そこで既に偽である）。「締めた直後」はその操作者が同じ画面で締めたことを表す値であり、取り直した表現の上で使い回さない。例えば技術者として締めた後にロールを `Approver` へ切り替えると、取り直した表現（`PendingApproval`）について M-5 の注記は「締めました。…」でなく、`ownership` に従って「ご自身の勤務月のため、承認・差戻しはできません。」（`"own"`）か「技術者が締めた勤務月です。」（承認を出すとき）になる。形は、描画中に `setState` を呼ばない形とし、**取り直しの結果を反映する時点（取り直した表現・取得の失敗・見つからないのいずれかで勤務月の状態を置き換える箇所）で偽にすることを必須とする**。真にした時点の取得のキー（区分・ロール・契約・年月。`load` の `forKey` と同じ考え方）を一緒に持ち、いまのキーと等しいときだけ真と読む形は、**単独では採らない**（併用はしてよい）。キーを比べるだけでは、ロールを `Engineer`→`Approver`→`Engineer` と替えて同じキーへ戻ったときに再び真と読み、「取り直すときに偽へ戻す」を満たさないためである
 - URL に状態を書き戻さない。遷移は `next/link` と `router.refresh()` だけ
-- 取得中は内容の領域に `aria-busy="true"` を付け、文言を出さない（W-2 と同じ）
+- 取得中は内容の領域に `aria-busy="true"` を付け、領域の外にローディング表示を出す（W-2 と同じ。出所も W-2 のとおり）
 - **応答の分類**（`work-month-client.ts`。一覧の分類 W-2 と異なり、403 は業務の拒否として扱う）:
 
 | 応答 | 分類 | 画面がすること |
