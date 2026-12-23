@@ -39,7 +39,8 @@
 #
 # 【検査する範囲・しない範囲】
 #   する: (a) 該当レシピが Makefile 上に存在し make help に説明が出ること、
-#         (b) 実引数なしで `make <target>` が成功すること、
+#         (b) 実引数なしで `make <target>` が成功すること
+#             （make は作業ツリーの複製の中で走らせる。AC-9-20）、
 #         (c) 生成された zip の中身が単一のエントリで、名前が厳密に
 #             "bootstrap"（ディレクトリ接頭辞なし）であること、
 #         (d) そのエントリが Linux の ELF 実行ファイルで実行権限を持つこと、
@@ -110,6 +111,34 @@ artifacts_before="${WORK}/artifacts.before"
 artifacts_after="${WORK}/artifacts.after"
 snapshot_artifacts "$artifacts_before"
 artifacts_before_rc=$?
+
+# --- ビルドと検査に要るものを作業ツリーから複製する（AC-9-20 ①②） ------------
+# make を作業ツリーで走らせると、そこにある成果物を作り直してしまう。
+# 複製の元は HEAD ではなく作業ツリー（未コミットの変更も検査する）。
+copy_sources() {
+  local dest="$1" list="${WORK}/sources.list" f
+  (
+    cd "$REPO_ROOT" || exit 1
+    git ls-files -z --cached --others --exclude-standard \
+      -- Makefile services/api >"$list" || exit 1
+    mkdir -p "$dest" || exit 1
+    while IFS= read -r -d '' f; do
+      # 索引にあっても作業ツリーで消したファイルは写さない。
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      cp -P --parents -- "$f" "$dest" || exit 1
+    done <"$list"
+  )
+}
+
+copy_root="${WORK}/repo"
+if ! copy_out="$(copy_sources "$copy_root" 2>&1)"; then
+  ng "作業ツリーを一時ディレクトリへ複製できる（AC-9-20）" \
+    "expected: Makefile と services/api を複製できる" "actual output:" "$copy_out"
+  copy_root=""
+fi
+
+# 複製が無いときは何も走らせない（`cd ""` は作業ディレクトリに留まる）。
+in_copy() ( [ -n "$copy_root" ] && cd "$copy_root" && "$@" )
 
 # --- Makefile のターゲットをブロック単位で読み出す --------------------------
 # ターゲット定義行（行頭・タブなし・"name: ..." の形）を見出しとし、
@@ -197,7 +226,7 @@ elif [ -n "$domain_target" ] && [ -n "$killswitch_target" ]; then
 fi
 
 # --- make help に説明が出ること（AC-9-5・AC-9-9） ----------------------------
-help_out="$(cd "$REPO_ROOT" && make help 2>&1)"
+help_out="$(in_copy make help 2>&1)"
 for t in "$domain_target" "$killswitch_target"; do
   [ -n "$t" ] || continue
   if command grep -qF -- "$t" <<< "$help_out"; then
@@ -214,7 +243,7 @@ done
 # AC-9-8「別ファイル」を実行結果に頼らず先に確認できる）。
 resolve_zip_path() {
   local target="$1" out
-  out="$(cd "$REPO_ROOT" && make -n "$target" 2>/dev/null)" || return 1
+  out="$(in_copy make -n "$target" 2>/dev/null)" || return 1
   local line token dir
   while IFS= read -r line; do
     token="$(command grep -oE '[A-Za-z0-9._/+-]+\.zip' <<< "$line" | head -n1)"
@@ -265,9 +294,9 @@ check_zip_artifact() {
   local label="$1" target="$2" zip_path="$3"
   [ -n "$target" ] && [ -n "$zip_path" ] || return 0
 
-  local abs_zip="${REPO_ROOT}/${zip_path}"
+  local abs_zip="${copy_root}/${zip_path}"
   local build_out build_rc
-  build_out="$(cd "$REPO_ROOT" && make "$target" 2>&1)"
+  build_out="$(in_copy make "$target" 2>&1)"
   build_rc=$?
 
   if [ "$build_rc" -ne 0 ]; then
@@ -315,14 +344,6 @@ check_zip_artifact() {
     ng "$label: 生成物 $zip_path は .gitignore で無視される（AC-9-4・AC-9-9）" \
       "expected: 'git check-ignore' succeeds for $zip_path" "actual: not ignored"
   fi
-
-  # 後始末（zip は git 管理対象外である前提だが、作業木を汚さないよう消す。
-  # 出力先ディレクトリが空になれば併せて畳む。中間生成物（ビルド途中の
-  # 実行ファイル等）まではパスを特定していないため掃除しない。ターゲット
-  # 自身のレシピが後始末する前提＝AC-9-4/AC-9-9 の「生成物をコミットしない」
-  # の範囲は .gitignore 側の担保に委ねる）。
-  rm -f "$abs_zip"
-  rmdir "$(dirname "$abs_zip")" 2>/dev/null || true
 }
 
 check_zip_artifact "ドメイン API" "$domain_target" "$domain_zip"
