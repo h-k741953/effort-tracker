@@ -52,7 +52,7 @@ run "cloudfront_killswitch_role_is_scoped_to_the_distribution" {
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.cloudfront_killswitch_cloudfront.policy).Statement[0].Resource == aws_cloudfront_distribution.main.arn
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.cloudfront_killswitch_cloudfront.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.cloudfront_killswitch_cloudfront.policy).Statement[0].Resource]) : r] == [aws_cloudfront_distribution.main.arn]
     error_message = "遮断 Lambda の実行ロールは当該ディストリビューションに限定しなければならない（AC-7-2）"
   }
 

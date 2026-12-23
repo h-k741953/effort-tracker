@@ -66,7 +66,7 @@ run "aws_region_default_is_ap_northeast_1" {
   command = plan
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource == "arn:aws:ssm:ap-northeast-1:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource]) : r] == ["arn:aws:ssm:ap-northeast-1:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"]
     error_message = "aws_region の既定値は ap-northeast-1 でなければならない（AC-3-1・D-3）"
   }
 }
