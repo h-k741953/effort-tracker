@@ -41,7 +41,7 @@ run "domain_api_role_ssm_and_kms_are_scoped" {
   command = plan
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource == "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource]) : r] == ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"]
     error_message = "SSM 取得の Resource はパラメータ名の変数から組み立てた ARN 1つに限定し、\"*\" やワイルドカードを含んではならず、parameter/ の直後の / を重ねてもならない（AC-8-3-1）"
   }
 

@@ -52,7 +52,7 @@ run "bff_ssr_role_invoke_function_url_is_scoped_to_domain_api_only" {
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource == aws_lambda_function.domain_api.arn
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource]) : r] == [aws_lambda_function.domain_api.arn]
     error_message = "BFF/SSR 実行ロールの lambda:InvokeFunctionUrl の Resource はドメイン API の当該関数 ARN に限定し、\"*\" にしてはならない（AC-7-1）"
   }
 
