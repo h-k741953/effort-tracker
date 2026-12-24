@@ -1,6 +1,7 @@
 // docs/specs/web-screens-implementation-design.md L-3。右側に出すものと並びを headerSlots で決める。
 
 import Link from "next/link";
+import { buttonClassName } from "@/components/button";
 import type { Theme } from "@/lib/theme-cookie";
 import { LOGIN_PATH } from "@/lib/screen-routes";
 import type { Viewer } from "@/lib/viewer";
@@ -40,7 +41,7 @@ export function HeaderControls({
               <Link
                 key={slot}
                 href={LOGIN_PATH}
-                className="text-sm font-medium text-et-header-foreground underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background"
+                className={buttonClassName("secondary")}
               >
                 ログイン
               </Link>

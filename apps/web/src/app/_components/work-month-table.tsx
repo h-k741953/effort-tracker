@@ -1,6 +1,7 @@
 // docs/specs/web-screens-implementation-design.md W-4・W-5・W-8。フックを持たない（どちらからも使える）。
 
 import Link from "next/link";
+import { buttonClassName } from "@/components/button";
 import { StatusBadge } from "@/components/status-badge";
 import { workMonthPath } from "@/lib/screen-routes";
 import { formatYearMonth, type WorkMonthRow } from "@/lib/work-month-list";
@@ -32,7 +33,7 @@ export function WorkMonthTable({ label, rows }: { label: string; rows: readonly 
                 <Link
                   href={workMonthPath(r.contractId, r.yearMonth)}
                   aria-label={`${r.contractDisplayName} × ${month}を開く`}
-                  className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  className={buttonClassName("secondary")}
                 >
                   開く
                 </Link>

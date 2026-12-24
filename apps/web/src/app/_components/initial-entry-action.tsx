@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/button";
+import { Button, buttonClassName } from "@/components/button";
 import type { ThisMonthEntry } from "@/lib/this-month-entry";
 
 const LABEL = "稼働実績を入力する";
@@ -18,7 +18,7 @@ export function InitialEntryAction({ entry }: { entry: ThisMonthEntry }) {
     return (
       <Link
         href={entry.href}
-        className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className={buttonClassName("secondary")}
       >
         {LABEL}
       </Link>
@@ -35,7 +35,7 @@ export function InitialEntryAction({ entry }: { entry: ThisMonthEntry }) {
             <li key={option.href}>
               <Link
                 href={option.href}
-                className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className={buttonClassName("secondary")}
               >
                 {option.label}
               </Link>

@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/button";
+import { Button, buttonClassName } from "@/components/button";
 import { Card } from "@/components/card";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBanner } from "@/components/error-banner";
@@ -154,7 +154,7 @@ export function WorkMonthView({
           action={
             <Link
               href={defaultScreenPath(viewer)}
-              className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className={buttonClassName("secondary")}
             >
               {WORK_MONTH_MISSING.linkLabel}
             </Link>

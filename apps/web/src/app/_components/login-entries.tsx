@@ -2,12 +2,12 @@
 // 入口は3つ。フォーム・入力欄は置かない。(b)(c) は外部へ 302 する経路のため <a>（全体の遷移）。
 
 import Link from "next/link";
+import { buttonClassName } from "@/components/button";
 import { DEMO_WORK_MONTHS_PATH } from "@/lib/screen-routes";
 
 const SIGN_IN_PATH = "/api/auth/sign-in";
 
-const ENTRY_CLASS =
-  "inline-flex w-full items-center justify-center rounded-(--et-radius-control) border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background";
+const ENTRY_CLASS = `${buttonClassName("secondary")} w-full`;
 
 export function LoginEntries() {
   return (
