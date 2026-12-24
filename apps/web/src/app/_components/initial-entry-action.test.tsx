@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { thisMonthEntry, type ThisMonthEntry } from "@/lib/this-month-entry";
 import { thisMonthPath } from "@/lib/screen-routes";
 import { CONTRACT_A, CONTRACT_B, CONTRACT_C } from "@/test-support/work-month-list";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { InitialEntryAction } from "./initial-entry-action";
 
 // docs/specs/work-month-listing-ui.md AC-6-2・7-1・10-9-b・10-9-c。設計 W-4・W-8・T-2。
@@ -30,6 +31,12 @@ describe("link（7-1・10-9-a。契約が1件）", () => {
     const link = screen.getByRole("link", { name: LABEL });
     expect(link.getAttribute("href")).toBe(thisMonthPath(CONTRACT_A.contractId));
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("ui-shell-links-loading.md 2-f: リンクは secondary のボタンの見た目（2-2〜2-4）", () => {
+    render(<InitialEntryAction entry={thisMonthEntry([CONTRACT_A])} />);
+    const link = screen.getByRole("link", { name: LABEL });
+    expect(linkAppearanceViolations(link.className, renderSecondaryButtonClass())).toEqual([]);
   });
 });
 
@@ -73,6 +80,15 @@ describe("choice（10-9-b・10-9-c。契約が2件以上）", () => {
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("ui-shell-links-loading.md 2-g: 契約の選択肢の各リンクは secondary のボタンの見た目（2-2〜2-4）", () => {
+    render(<InitialEntryAction entry={entry()} />);
+    fireEvent.click(screen.getByRole("button", { name: LABEL }));
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(contracts.length);
+    const secondary = renderSecondaryButtonClass();
+    expect(links.map((l) => linkAppearanceViolations(l.className, secondary))).toEqual(links.map(() => []));
   });
 
   it("開閉で fetch を呼ばない", () => {

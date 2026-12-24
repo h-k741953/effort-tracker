@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StatusBadge, type StatusBadgeState } from "@/components/status-badge";
 import { thisMonthPath, workMonthPath } from "@/lib/screen-routes";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { WORK_MONTH_LIST_PAGE_SIZE } from "@/lib/work-month-list";
 import {
   CONTRACTS_PATH,
@@ -237,6 +238,16 @@ describe("直近（6-1・6-3）", () => {
     choose(filterSelect("状態"), badgeText("Approved"));
     expect(tableRows()).toHaveLength(2);
     expect(screen.getByRole("link", { name: "直近の勤務月を開く" }).getAttribute("href")).toBe(expected);
+  });
+});
+
+describe("リンクの見た目（ui-shell-links-loading.md AC-2）", () => {
+  it("2-a: 「直近の勤務月を開く」は secondary のボタンの見た目（2-2〜2-4）", async () => {
+    backend();
+    render(<OwnWorkMonthsView />);
+    await loaded();
+    const link = screen.getByRole("link", { name: "直近の勤務月を開く" });
+    expect(linkAppearanceViolations(link.className, renderSecondaryButtonClass())).toEqual([]);
   });
 });
 

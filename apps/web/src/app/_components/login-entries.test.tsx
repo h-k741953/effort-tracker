@@ -1,6 +1,11 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import {
+  classWords,
+  linkAppearanceViolations,
+  renderSecondaryButtonClass,
+} from "@/test-support/link-appearance";
 import { LoginEntries } from "./login-entries";
 
 // docs/specs/login-ui.md AC-1-1・1-2・2-3・3-1・4-1・4-3。設計 L-2。
@@ -27,6 +32,14 @@ describe("LoginEntries", () => {
     const links = screen.getAllByRole("link", { name });
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute("href")).toBe(href);
+  });
+
+  // ui-shell-links-loading.md AC-2 の 2-h〜2-j。
+  it.each(ENTRIES)("2-2〜2-4: 「%s」は secondary のボタンの見た目で、全幅を保つ", (name) => {
+    render(<LoginEntries />);
+    const link = screen.getByRole("link", { name });
+    expect(linkAppearanceViolations(link.className, renderSecondaryButtonClass())).toEqual([]);
+    expect(classWords(link.className)).toContain("w-full");
   });
 
   it("4-1: ゲストの入口は Route Handler（/api/）を経由しない", () => {

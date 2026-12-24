@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { StatusBadge, type StatusBadgeState } from "@/components/status-badge";
 import { workMonthPath } from "@/lib/screen-routes";
 import { OWN_ROWS, row, CONTRACT_A } from "@/test-support/work-month-list";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { WorkMonthTable } from "./work-month-table";
 
 // docs/specs/work-month-listing-ui.md AC-1-2・2-3・5-1。設計 W-4・W-5・W-8・T-2。
@@ -72,6 +73,14 @@ describe("WorkMonthTable", () => {
     render(<WorkMonthTable label="すべての勤務月" rows={[odd]} />);
     const link = within(bodyRows()[0]).getByRole("link");
     expect(link.getAttribute("href")).toBe(workMonthPath("a/b c", "2026-10"));
+  });
+
+  it("ui-shell-links-loading.md 2-e: 各行の「開く」は secondary のボタンの見た目（2-2〜2-4）", () => {
+    render(<WorkMonthTable label="すべての勤務月" rows={OWN_ROWS} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(OWN_ROWS.length);
+    const secondary = renderSecondaryButtonClass();
+    expect(links.map((l) => linkAppearanceViolations(l.className, secondary))).toEqual(links.map(() => []));
   });
 
   it("行が0件のとき、見出し行だけの表になる（本体の行を作らない）", () => {

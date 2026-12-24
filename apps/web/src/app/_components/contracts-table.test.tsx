@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { StatusBadge } from "@/components/status-badge";
 import type { ContractListItem } from "@/lib/contract-list";
 import { ownWorkMonthsPath } from "@/lib/screen-routes";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { ContractsTable } from "./contracts-table";
 
 // docs/specs/contracts-ui.md 1-5・2-1〜2-6・3-1〜3-5。設計 KP-1・KP-3・KP-4。
@@ -238,5 +239,15 @@ describe("ContractsTable — 勤務月を見る導線（3-1・3-2・3-3・3-4・
     for (const r of bodyRows()) {
       expect(within(r).getAllByRole("link")).toHaveLength(1);
     }
+  });
+});
+
+describe("ContractsTable — リンクの見た目（ui-shell-links-loading.md AC-2）", () => {
+  it("2-c: 各行の「勤務月を見る」は secondary のボタンの見た目（2-2〜2-4）", () => {
+    render(<ContractsTable contracts={[C1, C2, C3]} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    const secondary = renderSecondaryButtonClass();
+    expect(links.map((l) => linkAppearanceViolations(l.className, secondary))).toEqual([[], [], []]);
   });
 });

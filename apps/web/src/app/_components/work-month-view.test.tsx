@@ -21,6 +21,7 @@ import {
   type WorkMonthBodyOptions,
 } from "@/test-support/work-month";
 import { NEW_TIME_ENTRY_FORM, type TimeEntryForm } from "@/lib/time-entry";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { WorkMonthView } from "./work-month-view";
 
 // docs/specs/work-month-screen-ui.md AC-1〜AC-7、daily-record-entry-ui.md 2-1〜2-3・3-3・3-6-c・4-3・4-10・5-2・6-1・6-2・
@@ -485,6 +486,15 @@ describe("取得中・read-only・ゲスト", () => {
       expect(fake.nonGetCount()).toBe(0);
     },
   );
+});
+
+describe("リンクの見た目（ui-shell-links-loading.md AC-2）", () => {
+  it("2-b: 「勤務月の一覧を開く」は secondary のボタンの見た目（2-2〜2-4）", async () => {
+    backend({ [`GET ${MONTH}`]: () => jsonResponse(errorBody("CONTRACT_NOT_FOUND"), 404) });
+    render(view());
+    const link = await screen.findByRole("link", { name: "勤務月の一覧を開く" });
+    expect(linkAppearanceViolations(link.className, renderSecondaryButtonClass())).toEqual([]);
+  });
 });
 
 describe("取得の結果（M-9）", () => {
