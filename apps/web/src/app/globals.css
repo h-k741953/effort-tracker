@@ -36,6 +36,7 @@
   --et-header: #0f172a;
   --et-header-foreground: #e2e8f0;
   --et-header-border: #0f172a;
+  --et-btn-hover: #d3dcf0;
   color-scheme: light;
   --et-radius-card: 16px;
   --et-radius-control: 10px;
@@ -98,6 +99,7 @@
   --et-header: #0b1020;
   --et-header-foreground: #e6e9f2;
   --et-header-border: #243049;
+  --et-btn-hover: #1a2340;
   color-scheme: dark;
   --et-shadow: 0 1px 3px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.75);
   --et-shadow-hover: 0 2px 6px rgba(0,0,0,.5), 0 28px 56px -18px rgba(129,140,248,.40);
@@ -141,6 +143,7 @@
   --color-et-header: var(--et-header);
   --color-et-header-foreground: var(--et-header-foreground);
   --color-et-header-border: var(--et-header-border);
+  --color-et-btn-hover: var(--et-btn-hover);
   --font-sans: "Zen Kaku Gothic New", system-ui, sans-serif;
   --font-numeric: "Space Grotesk", "Zen Kaku Gothic New", system-ui, sans-serif;
 }

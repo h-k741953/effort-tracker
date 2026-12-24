@@ -10,7 +10,7 @@ export interface PaginationProps {
 }
 
 const BUTTON_CLASSES =
-  "rounded-(--et-radius-control) border border-border bg-surface px-2 py-1 text-surface-foreground hover:bg-et-hover disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background";
+  "rounded-(--et-radius-control) border border-border bg-surface px-2 py-1 text-surface-foreground hover:bg-et-btn-hover disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background";
 
 export function Pagination({ page, pageCount, onPageChange }: PaginationProps) {
   return (
