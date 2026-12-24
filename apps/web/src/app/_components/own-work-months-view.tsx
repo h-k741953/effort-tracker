@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/button";
+import { Button, buttonClassName } from "@/components/button";
 import { Card } from "@/components/card";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBanner } from "@/components/error-banner";
@@ -120,7 +120,7 @@ export function OwnWorkMonthsView({ initialContractId }: { initialContractId?: s
               <StatusBadge state={latest.state} />
               <Link
                 href={workMonthPath(latest.contractId, latest.yearMonth)}
-                className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className={buttonClassName("secondary")}
               >
                 直近の勤務月を開く
               </Link>

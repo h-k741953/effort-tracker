@@ -1,6 +1,7 @@
 // docs/specs/readonly-screens-implementation-design.md KP-1・KP-3。フックを持たない。
 
 import Link from "next/link";
+import { buttonClassName } from "@/components/button";
 import { StatusBadge } from "@/components/status-badge";
 import { formatContractPeriod, type ContractListItem } from "@/lib/contract-list";
 import { ownWorkMonthsPath } from "@/lib/screen-routes";
@@ -33,7 +34,7 @@ export function ContractsTable({ contracts }: { contracts: readonly ContractList
               <Link
                 href={ownWorkMonthsPath({ contractId: c.contractId })}
                 aria-label={`${c.contractDisplayName}の勤務月を見る`}
-                className="text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className={buttonClassName("secondary")}
               >
                 勤務月を見る
               </Link>

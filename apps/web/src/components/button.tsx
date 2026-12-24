@@ -18,17 +18,20 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   danger: "bg-danger text-danger-foreground",
 };
 
-export function Button({ variant = "secondary", type = "button", className, ...rest }: ButtonProps) {
-  const classes = [
+// ボタンの見た目のクラスの持ち主はここ1か所。ボタンの見た目のリンクもこの関数を使う
+// （ui-shell-links-loading.md AC-2 の 2-5）。
+export function buttonClassName(variant: ButtonVariant): string {
+  return [
     "inline-flex items-center justify-center rounded-(--et-radius-control) px-3 py-2 text-sm font-medium",
     "transition-transform duration-(--et-dur) ease-(--et-ease)",
     "motion-safe:hover:translate-y-(--et-btn-lift) motion-safe:active:scale-(--et-press)",
     "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background",
     VARIANT_CLASSES[variant],
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].join(" ");
+}
+
+export function Button({ variant = "secondary", type = "button", className, ...rest }: ButtonProps) {
+  const classes = [buttonClassName(variant), className].filter(Boolean).join(" ");
 
   return <button type={type} className={classes} {...rest} />;
 }
