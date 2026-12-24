@@ -24,6 +24,7 @@ SES／受託向けの勤怠・工数管理アプリの共通コンポーネン�
 | 状態バッジの地と文字 | `bg-state-draft` / `bg-state-pending-approval` / `bg-state-approved` と、それぞれの `text-state-*-foreground` |
 | カレンダーの土曜・日曜祝日 | `text-et-sat` / `bg-et-sat-bg`、`text-et-sun` / `bg-et-sun-bg`、祝日の札は `bg-et-sun-chip` |
 | サイドバー | `bg-et-sidebar` / `text-et-sidebar-muted`、選択中は `bg-et-sidebar-active` / `text-et-sidebar-foreground` |
+| ヘッダー | `bg-et-header` / `text-et-header-foreground`、下線は `border-et-header-border` |
 
 - 角丸はトークンで当てる: カードと面は `rounded-(--et-radius-card)`、ボタン・入力欄は `rounded-(--et-radius-control)`、バッジは `rounded-(--et-radius-badge)`、小さな札は `rounded-(--et-radius-chip)`。Tailwind 既定の角丸（md・lg などの段階）は CSS に無い。
 - 影は `shadow-(--et-shadow)`、持ち上げは `shadow-(--et-shadow-hover)`、ダイアログは `shadow-(--et-shadow-dialog)`。
