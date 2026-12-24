@@ -8,14 +8,15 @@ Issue #237 の仕様。複数の画面にまたがる3つの要求（メニュ�
 
 ## 決定の所在（誰が決めたか）
 
-各条文の「決定者」欄は次の2つを使い分ける。1行に両方があるときは、どこまでがどちらに当たるかを欄に書く。
+各条文の「決定者」欄は次の3つを使い分ける。1行に2つ以上があるときは、どこまでがどちらに当たるかを欄に書く。
 
-- **人間** —— 下の D-1〜D-12、D-16〜D-18、D-21 が述べていることそのもの（D-1〜D-12 は 2026-12-23、D-16〜D-18 と D-21 は 2026-12-24。いずれも AskUserQuestion での明示選択）
+- **人間** —— 下の D-1〜D-12、D-16〜D-18、D-21〜D-23 が述べていることそのもの（D-1〜D-12 は 2026-12-23、D-16〜D-18 と D-21〜D-23 は 2026-12-24。いずれも AskUserQuestion での明示選択）
 - **起案（承認済み）** —— D-1〜D-12 と D-18 を条文にするために AI が補った解釈・当てはめ・細部で、**人間が承認した**もの（2026-12-23 の D-13 か D-14、2026-12-24 の D-15・D-19・D-20）
+- **起案（承認前）** —— D-22・D-23 を条文にするために AI が補い、人間がまだ承認していないもの。トークンの名前 `--et-btn-hover`（`--et-btn-lift` に倣った）と、`design-system.md` の下限の組 3-13-b、ホバーの地色と切替の外枠の検査（同 10-3-b）である
 
-**「決定者」欄の無い記述**（スコープ外、表の前後の地の文、組み立ての表、AC-5 のテストと限界、`design-system.md` へ取り込む行）のうち、要求や判断に当たるものは、「人間」と書いていなければ、すべて**起案（承認済み）**である。ただ「起案」とだけ書いたものも同じである。例外は、AC-5 の 4-11〜4-17 の行の、`pageshow` を入口を押した後に送る指定で、人間が求めたものである（出所は D-15 の行）。
+**「決定者」欄の無い記述**（スコープ外、表の前後の地の文、組み立ての表、AC-5 のテストと限界、`design-system.md` へ取り込む行）のうち、要求や判断に当たるものは、「人間」とも「起案（承認前）」とも書いていなければ、すべて**起案（承認済み）**である。ただ「起案」とだけ書いたものも同じである。例外は、AC-5 の 4-11〜4-17 の行の、`pageshow` を入口を押した後に送る指定で、人間が求めたものである（出所は D-15 の行）。
 
-| # | 人間の決定（D-1〜D-14 は 2026-12-23、D-15〜D-21 は 2026-12-24） |
+| # | 人間の決定（D-1〜D-14 は 2026-12-23、D-15〜D-23 は 2026-12-24） |
 |---|---|
 | D-1 | メニューもヘッダーも画面に固定し、本文だけがスクロールする。メニューは常に画面の最下部まで届き、項目が収まらないときはメニューの中がスクロールする。狭い画面での変形は今回扱わない |
 | D-2 | 下線つきの文字リンク7か所と、ログイン画面の3つの入口の、計10か所すべてを対象とする。要素はリンクのまま、見た目を secondary のボタンに揃え、ホバーで地色を変える（既存の `--et-hover` を使う） |
@@ -38,6 +39,8 @@ Issue #237 の仕様。複数の画面にまたがる3つの要求（メニュ�
 | D-19 | 2-i・2-j の見た目の検査を、`sign-in-entries.tsx` へ移すまでの間は `login-entries.test.tsx` に置くという、AI の起案を承認する（AC-5 の 2-1〜2-4 の行。出所: Issue #246 の実装中の、AskUserQuestion での明示選択） |
 | D-20 | `design-system.md` 6-2 への追記（`button.tsx` が `buttonClassName` も輸出すること）を、#247 を待たず #246 で先に行うという、AI の起案を承認する（出所: Issue #246 の実装中の、AskUserQuestion での明示選択） |
 | D-21 | `design-system.md` の `--primary` の用途欄などに AI が書いた「リンクの文字には使わない」「そのようなリンクは置かない」を、事実だけの字面に弱める（同 2-1-g・2-1-v と「3-11・3-11-b・3-12 の対象」。出所: Issue #246 の実装中の、AskUserQuestion での明示選択） |
+| D-22 | ボタンのホバー専用の色を新しく定める。明色は `#d3dcf0`、暗色はそれまでと同じ `#1a2340` とする。対象は secondary のボタン（ログインの3つの入口を含む）で、切替の外枠の色は変えない。**D-2 のうち「既存の `--et-hover` を使う」を、この決定が改める**（D-2 のほかの部分は変わらない）。出所: PR #250 の目視での人間の指摘「ホバーのとき、ボタン色が背景色と同じようになるため、見づらく感じました」（ログイン画面の3つの入口で確認）と、それを受けた AskUserQuestion での明示選択 |
+| D-23 | ページ送り（`Pagination`）のボタンのホバーも、D-22 と同じ色に揃える（要求は `design-system.md` 6-10 が持つ。出所: D-22 と同じときの、AskUserQuestion での明示選択） |
 
 **D-8 と D-4・D-6 の関係**: D-8 (i) は、D-4 の「『読み込み中』の文言を添える」と D-6 (iii) の「輪と文言を出す」を、**リンクの中に限って**緩める。取得中・送信中の表示には、D-4 と D-6 がそのまま効く。リンクの中でも、300 ミリ秒の遅れ（D-6 (i)）と、動きを抑える設定で輪を止めること（D-6 (iii)）は変わらない。
 
@@ -115,13 +118,14 @@ S-4（サイドバーの契約の取得中）と S-5（サインインの2つの
 | # | 要求 | 決定者 |
 |---|---|---|
 | 2-1 | 10か所とも要素はリンクのまま（`link` のロールと `href` を持つ）。文言・アクセシブル名・行き先・`next/link` と `<a>` の使い分けを変えない | 要素がリンクのままであることは人間。ほかは起案（承認済み） |
-| 2-2 | 10か所とも、`class` の語の集合が、`<Button variant="secondary">` を描いた `button` の `class` の語をすべて含む。ホバーの地色 `hover:bg-et-hover`、角丸、余白、フォーカスリングとそのオフセット、動きがこれで揃う | 見た目を揃えること、`Button` と同じクラスを使うこと（D-7 (iv)）、ホバーの地色は人間。語の集合で定めることは起案（承認済み） |
+| 2-2 | 10か所とも、`class` の語の集合が、`<Button variant="secondary">` を描いた `button` の `class` の語をすべて含む。ホバーの地色 `hover:bg-et-btn-hover`、角丸、余白、フォーカスリングとそのオフセット、動きがこれで揃う | 見た目を揃えること、`Button` と同じクラスを使うこと（D-7 (iv)）、ホバーの地色（D-22）は人間。語の集合で定めることは起案（承認済み）。トークンの名前は起案（承認前） |
 | 2-3 | 10か所とも `underline` と `text-primary` の語を持たない | 起案（承認済み。D-2 からの帰結） |
 | 2-4 | 2-2 の語のほかに足してよいのは、リンクの外側の位置と幅を決める**配置の語**だけとする。配置の語は `w-full`・`shrink-0`・`self-*`・`justify-self-*`・外側の余白（`m-*`・`mx-*`・`my-*`・`mt-*`・`mr-*`・`mb-*`・`ml-*`）に限り、バリアント（`hover:`・`md:` 等）を付けない。ほかの語は、2-2 の見た目を上書きするか否かによらず足さない（例: 別の `px-*`・`text-*`・`border-*`・`font-*`、`hover:` つきの語）。ログインの3つの入口は、全幅（`w-full`）を保ち、余白と文字色を secondary に合わせる | 起案（承認済み） |
 | 2-5 | クラスの持ち主は `Button` の1か所とし、`components/button.tsx` の関数を `Button` 自身と10か所のリンクが使う。リンク側にクラスを書き写さない。関数は `buttonClassName(variant: ButtonVariant): string` とし、`Button` の props と出力は変えない | リンクが `button.tsx` の関数で `Button` と同じクラスを使うことは人間（D-7 (iv)）。関数の名前と形、`Button` 自身も使うことは起案（承認済み） |
 | 2-6 | `primary`・`danger` の `class` を変えない | 人間 |
 
-- **コントラスト**: ホバー中の文字は `--surface-foreground`、地は `--et-hover` である。`design-system.md` の値で計算すると、明色（`#0f172a` / `#f1f4fb`）は約 16.2:1、暗色（`#e6e9f2` / `#1a2340`）は約 12.7:1 で、同 3-13 の下限 4.5:1 を満たす（3-13 の前景は `--foreground` だが、`--surface-foreground` と同じ値である）
+- **コントラスト**: ホバー中の文字は `--surface-foreground`、地は `--et-btn-hover` である。`design-system.md` の値で計算すると、明色（`#0f172a` / `#d3dcf0`）は約 13.0:1、暗色（`#e6e9f2` / `#1a2340`）は約 12.7:1 で、同 3-13-b の下限 4.5:1 を満たす
+- **ホバーの地とページの地の差**（D-22 の理由。下限は課さない）: `--background` との比は、明色（`#d3dcf0` / `#eef1f7`）が約 1.22:1、暗色（`#1a2340` / `#0b1020`）が約 1.22:1 である。それまでの明色（`#f1f4fb`）では約 1.03:1 だった。フォーカスの輪は、`--background` で塗るオフセットの外側に出てホバーの地に接しないため、輪の組（同 3-9・3-9-b）は変わらない
 - リンクの文字色の下限（`design-system.md` 3-11・3-11-b・3-12）は、使う箇所が無くなっても残す（下限を下げない。起案）
 
 ### AC-3. ローディング表示の部品と、取得中・送信中
@@ -265,7 +269,7 @@ export type LoadingIndicatorProps =
 | サイドバー `--et-sidebar` | `--et-sidebar-muted` | `#94a3b8` / `#0f172a` 約 7.0:1 | `#9aa4bd` / `#070b16` 約 7.9:1 | 3-18 |
 | ホバー中・選択中の項目 `--et-sidebar-active` | `--et-sidebar-foreground` | `#e2e8f0` / `#1e293b` 約 11.9:1 | `#e6e9f2` / `#131a2e` 約 14.2:1 | 3-19 |
 | secondary `--surface` | `--surface-foreground` | `#0f172a` / `#ffffff` 約 17.9:1 | `#e6e9f2` / `#131a2e` 約 14.2:1 | 3-2 |
-| secondary のホバー中 `--et-hover` | `--surface-foreground` | `#0f172a` / `#f1f4fb` 約 16.2:1 | `#e6e9f2` / `#1a2340` 約 12.7:1 | 3-13 |
+| secondary のホバー中 `--et-btn-hover` | `--surface-foreground` | `#0f172a` / `#d3dcf0` 約 13.0:1 | `#e6e9f2` / `#1a2340` 約 12.7:1 | 3-13-b |
 
 **根拠と事実**（パスは `apps/web/node_modules/next/dist/` から。文書は `docs/01-app/` の下）
 
@@ -290,7 +294,7 @@ export type LoadingIndicatorProps =
 | 1-8 | 同上 | (A) に `print:h-auto`、(C)(D) に `print:overflow-visible` |
 | 2-1〜2-4 | 各部品の既存のテストファイルへ追加（2-i・2-j は、`sign-in-entries.tsx` へ移すまでの間は `app/_components/login-entries.test.tsx`、移した後は下の `sign-in-entries.test.tsx`。移すまでの間の置き場は起案（承認済み。D-19）で、D-18 の選択肢の説明にあった） | 10か所のそれぞれを描き、`link` のロールで引いた要素の `class` の語が、同じテストで描いた `<Button variant="secondary">` の `class` の語をすべて含む。`underline`・`text-primary` が無い。secondary の語を除いた**残りの語が、すべて 2-4 の配置の語である**（接頭辞ごとに集合を比べるのでなく、残りを許す語と突き合わせる。`text-foreground`・`border-*`・`hover:` つきの語など、挙げていない語も落ちる）。3つの入口は `w-full` を持つ。判定は `test-support/` の述語に切り出して全部のテストで使う。既存の文言・`href` の検査は変えない |
 | 2-4 の述語・2-3 の取りこぼし・2-5 の書き写し | `app/_components/link-appearance.test.ts`（新規） | (i) 2-4 の述語に、secondary の語へ1語を足した `class` を与える —— `w-full`・`self-start`・`mt-2` は適合、`text-foreground`・`px-4`・`border-primary`・`font-bold`・`hover:bg-surface`・`hover:w-full` は違反。(ii) `app/_components/` 直下の実装 `*.tsx` を構文木で読み、文字列・テンプレートの中に `underline` の語が無い（コメントは数えない）。(iii) `apps/web/src` 配下の実装 `*.ts`・`*.tsx`（テストと `test-support/` を除く）を構文木で読み、文字列・テンプレートの中に `motion-safe:active:scale-(--et-press)` の語を持つファイルが `components/button.tsx` だけである（押下の縮みを持つのはボタンだけ＝`design-system.md` 4-7。クラスを書き写せば 2-2 のため必ず現れる）。`buttonClassName` をリンクのファイルが直に呼ぶか、共通の部品や定数を経るかは問わない。(ii)(iii) は走査が0件なら失敗とし、違反の字面を与えると当たる陽性対照を添える |
-| 2-5・2-6 | `components/button.test.tsx`（既存へ追加） | `buttonClassName(v)` の語の集合が、`<Button variant={v}>` の `class` の語の集合と3値すべてで一致する。`primary`・`danger` の語のうち、バリアントに `hover` を含むものが、既存の `motion-safe:hover:translate-y-(--et-btn-lift)` だけである（地色のほか、明るさや文字色で足したホバーも落ちる） |
+| 2-5・2-6 | `components/button.test.tsx`（既存へ追加） | `buttonClassName(v)` の語の集合が、`<Button variant={v}>` の `class` の語の集合と3値すべてで一致する。`primary`・`danger` の語のうち、バリアントに `hover` を含むものが、既存の `motion-safe:hover:translate-y-(--et-btn-lift)` だけである（地色のほか、明るさや文字色で足したホバーも落ちる）。`secondary` のホバーの地色の語は、`design-system.md` 10-3-b の検査が読む |
 | 3-2〜3-8 | `components/loading-indicator.test.tsx`（新規） | 領域の形を、`label` を「読み込み中」と「送信中」にした2通りで描く。偽の時計で、描いた直後と 299 ミリ秒では `status` のロールの要素がちょうど1つあり、テキストが空で、輪が無い。300 ミリ秒で、テキストが `label` と一致し、輪がちょうど1つ出て、3-6 のクラスと `aria-hidden="true"` を持つ。`aria-live` 属性が無い。`status` の要素に `text-muted-foreground` がある。299 ミリ秒で外すと、残るタイマーが0件。型テスト（`@ts-expect-error`。`npx tsc --noEmit` が読む）: `label` と `children` の両方・どちらも無し・`children` に要素、の3つが型エラーになる |
 | 3-2・3-17・4-13 | 同上 | `tone="sidebar"` の領域の形で、`status` の要素に `text-et-sidebar-muted` があり `text-muted-foreground` が無い。`tone="header"` では `text-et-header-foreground` があり、`text-muted-foreground` と `text-et-sidebar-muted` が無い。`tone` を渡さなければ `text-muted-foreground` だけがあり、ほかの2つが無い。リンクの形を `Link` の外に描き、`pending` を真にすると 300 ミリ秒で輪が出て、偽へ戻すとただちに消える。`Link` の中で `pending={false}` を渡すと、押しても輪が出ない（渡した値が優先される）。型テスト: `children` と `tone`・`label` と `pending` の組がどちらも型エラーになる |
 | 3-16〜3-18 | `components/side-nav-loading.test.tsx`（新規） | `loading` の項目を先頭に、`href` を持つ項目・`options` を持つ項目・`footerItems` を混ぜて描く。`status` のロールの要素がちょうど1つあり、文書の順で最初の `link`・`button` より前にある。**その要素が `text-et-sidebar-muted` を持ち、`text-muted-foreground` を持たない**（`tone` は省略でき、渡し忘れが型では落ちないため、渡す側の描画で読む）。その祖先に、`min-h-9`・`px-3`・`py-2`・`text-sm` をすべて持つ要素が、描いた直後からある。300 ミリ秒でテキストが、与えた `label` と一致する（`読み込み中` と、それと異なる文字列の2通りで描く。部品が文言を内蔵した誤りを落とす）。`link` と `button` の数・名・順と、`aria-current` を持つ要素の数が、`loading` の項目を除いた描画と同じである。`loading` の項目の中に `rounded-full` で `border-t-transparent` を持たない要素（丸印）が無い。文書に `aria-busy` 属性が無い。型テスト: `current: true` の `loading` の項目が型エラーになる |
