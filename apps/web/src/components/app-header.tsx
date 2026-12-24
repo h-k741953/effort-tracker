@@ -12,7 +12,7 @@ export interface AppHeaderProps {
 
 export function AppHeader({ right }: AppHeaderProps) {
   return (
-    <header className="flex items-center justify-between border-b border-border bg-background px-4 py-3 text-foreground">
+    <header className="flex items-center justify-between border-b border-et-header-border bg-et-header px-4 py-3 text-et-header-foreground">
       <div className="flex items-center gap-2">
         <span className="inline-flex size-8 items-center justify-center rounded-(--et-radius-control) bg-linear-to-br from-primary to-et-grad-to text-primary-foreground">
           <svg

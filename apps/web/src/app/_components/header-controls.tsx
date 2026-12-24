@@ -40,7 +40,7 @@ export function HeaderControls({
               <Link
                 key={slot}
                 href={LOGIN_PATH}
-                className="text-sm font-medium text-primary underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="text-sm font-medium text-et-header-foreground underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus-ring focus-visible:ring-offset-background"
               >
                 ログイン
               </Link>
