@@ -111,6 +111,7 @@ const PAIRS: ReadonlyArray<{ id: string; fg: string; bg: string; min: number }> 
   { id: "3-17", fg: "et-sidebar-foreground", bg: "et-sidebar", min: 4.5 },
   { id: "3-18", fg: "et-sidebar-muted", bg: "et-sidebar", min: 4.5 },
   { id: "3-19", fg: "et-sidebar-foreground", bg: "et-sidebar-active", min: 4.5 },
+  { id: "3-20", fg: "et-header-foreground", bg: "et-header", min: 4.5 },
 ];
 
 describe("contrast-ratio - AC-3: コントラスト比の下限", () => {

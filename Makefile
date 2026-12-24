@@ -167,32 +167,62 @@ lint-web: ## Next.js の Lint と型チェック
 # Terraform / infra
 # =============================================================================
 
-.PHONY: lint-tf
-lint-tf: ## Terraform の整形チェックと検証（infra/terraform・infra/bootstrap の両方）
-	@echo "==> lint-tf"
-	@for dir in $(TF_DIR) $(TF_BOOTSTRAP_DIR); do \
+# lint-tf・test-tf の隔離（docs/specs/infra-terraform.md AC-13・D-31、ADR 0028）。
+# 手元に本番の実値ファイルが残っていても、検査がそれを読まず・出さないようにする。
+#   13-1 fmt に -diff を付けない（出してよいのはファイル名まで）
+#   13-2 構成ごとに、構成のディレクトリの外に作った一時の TF_DATA_DIR を与え、
+#        成功・失敗のどちらでも終わりに消す（lock は構成のディレクトリのものを使う）
+#   13-3 TF_VAR_*・TF_CLI_ARGS・TF_CLI_ARGS_* を除いて terraform を呼ぶ（ほかは除かない）
+#   13-4 構成のディレクトリの直下に自動で読み込まれる変数ファイルがあれば、
+#        中身を出さず、その構成について terraform を呼ばずに失敗する
+#        （調べるのに find を使わない。シェルの glob は外部コマンドの失敗で素通りしない）
+#        （受け継いだ noglob は set +f で解く。glob が展開されず素通りしない）
+#   先頭の trap ... EXIT は割り込み時の保険で、fixture では判別されない
+#        （成功・失敗の削除はループ内の rm -rf が担う）
+#   13-5 両構成に掛ける / 13-8 SKIP の分岐は保つ
+# 検査は .github/scripts/test-tf-isolation.sh（13-7）。
+#
+# $(1): ターゲット名 / $(2): 構成のディレクトリ $$dir について terraform を呼ぶコマンド列。
+#       コマンド列の中では terraform を $$tf で呼ぶ（隔離した環境で呼ぶため）。
+define TF_ISOLATED_LOOP
+	@echo "==> $(1)"
+	@data=""; trap 'if [ -n "$$data" ]; then rm -rf "$$data"; fi' EXIT; \
+	for dir in $(TF_DIR) $(TF_BOOTSTRAP_DIR); do \
 	  if [ ! -d "$$dir" ] || [ -z "$$(find $$dir -name '*.tf' -print -quit 2>/dev/null)" ]; then \
 	    echo "  SKIP: $$dir に *.tf が無い（IaC 未着手）"; \
-	  else \
-	    echo "  -- $$dir --"; \
-	    terraform -chdir=$$dir fmt -check -recursive -diff && \
-	    terraform -chdir=$$dir init -backend=false -input=false > /dev/null && \
-	    terraform -chdir=$$dir validate || exit 1; \
+	    continue; \
 	  fi; \
+	  echo "  -- $$dir --"; \
+	  autoload=""; \
+	  set +f; shopt -u failglob nullglob dotglob 2>/dev/null; unset GLOBIGNORE; \
+	  for f in "$$dir"/* "$$dir"/.*; do \
+	    if [ -e "$$f" ] || [ -h "$$f" ]; then \
+	      case "$${f##*/}" in \
+	        terraform.tfvars|terraform.tfvars.json|*.auto.tfvars|*.auto.tfvars.json) autoload="$$autoload$${f##*/} " ;; \
+	      esac; \
+	    fi; \
+	  done; \
+	  if [ -n "$$autoload" ]; then \
+	    echo "  NG: $$dir に自動で読み込まれる変数ファイルがある: $$autoload" >&2; \
+	    echo "      中身は表示しない。実値ファイルは作業ツリーの外へ移す（docs/specs/production-deploy.md D-11、ADR 0028）" >&2; \
+	    exit 1; \
+	  fi; \
+	  data="$$(mktemp -d "$${TMPDIR:-/tmp}/tf-data.XXXXXX")" || exit 1; \
+	  unsets="-u TF_CLI_ARGS $$(env | sed -n 's/^\(TF_VAR_[^=]*\)=.*/-u \1/p; s/^\(TF_CLI_ARGS_[^=]*\)=.*/-u \1/p' | tr '\n' ' ')"; \
+	  tf="env $$unsets TF_DATA_DIR=$$data terraform"; \
+	  $(2); rc=$$?; \
+	  rm -rf "$$data"; data=""; \
+	  [ $$rc -eq 0 ] || exit $$rc; \
 	done
+endef
+
+.PHONY: lint-tf
+lint-tf: ## Terraform の整形チェックと検証（infra/terraform・infra/bootstrap の両方。実値ファイルから隔離）
+	$(call TF_ISOLATED_LOOP,lint-tf,$$tf -chdir=$$dir fmt -check -recursive && $$tf -chdir=$$dir init -backend=false -input=false > /dev/null && $$tf -chdir=$$dir validate)
 
 .PHONY: test-tf
-test-tf: ## Terraform の terraform test（infra/terraform・infra/bootstrap の両方。AWS API を呼ばない）
-	@echo "==> test-tf"
-	@for dir in $(TF_DIR) $(TF_BOOTSTRAP_DIR); do \
-	  if [ ! -d "$$dir" ] || [ -z "$$(find $$dir -name '*.tf' -print -quit 2>/dev/null)" ]; then \
-	    echo "  SKIP: $$dir に *.tf が無い（IaC 未着手）"; \
-	  else \
-	    echo "  -- $$dir --"; \
-	    terraform -chdir=$$dir init -backend=false -input=false > /dev/null && \
-	    terraform -chdir=$$dir test -no-color || exit 1; \
-	  fi; \
-	done
+test-tf: ## Terraform の terraform test（infra/terraform・infra/bootstrap の両方。AWS API を呼ばない。実値ファイルから隔離）
+	$(call TF_ISOLATED_LOOP,test-tf,$$tf -chdir=$$dir init -backend=false -input=false > /dev/null && $$tf -chdir=$$dir test -no-color)
 
 # =============================================================================
 # Lambda 成果物のビルド + zip 化（docs/specs/infra-terraform.md AC-9-2〜9-5・
@@ -353,6 +383,7 @@ test-scripts: ## .github/scripts のチェッカを fixture で検査（apps/web
 	@bash .github/scripts/test-apps-web-contract.sh "$(CURDIR)/$(WEB_DIR)"
 	@bash .github/scripts/test-gitleaks-allowlist.sh "$(CURDIR)/.gitleaks.toml"
 	@bash .github/scripts/test-ci-terraform-test-target.sh
+	@bash .github/scripts/test-tf-isolation.sh
 	@bash .github/scripts/test-makefile-lambda-package.sh
 	@bash .github/scripts/test-check-cognito-sensitive-vars.sh
 	@bash .github/scripts/test-opennext-config.sh "$(CURDIR)"

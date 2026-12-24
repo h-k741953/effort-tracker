@@ -30,6 +30,10 @@ variables {
   cognito_domain_prefix                      = "effort-tracker-dummy"
   role_cookie_signing_key                    = "dummy-role-cookie-signing-key-0123456789"
   public_origin                              = "https://public.example.test"
+
+  # aws_account_id のダミー値。12桁の 0 は作り物であり、実在のアカウント ID ではない
+  # （AC-3-6・AC-3-9）。10-4-ag の検証（12桁の数字）を通る形にしてある。
+  aws_account_id = "000000000000"
 }
 
 # --- AC-10-4-g: ドメイン API 実行ロールの SSM / KMS 権限 --------------------
@@ -37,12 +41,12 @@ run "domain_api_role_ssm_and_kms_are_scoped" {
   command = plan
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource == "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource]) : r] == ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"]
     error_message = "SSM 取得の Resource はパラメータ名の変数から組み立てた ARN 1つに限定し、\"*\" やワイルドカードを含んではならず、parameter/ の直後の / を重ねてもならない（AC-8-3-1）"
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource != "*"
+    condition     = !contains(try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[1].Resource]), "*")
     error_message = "kms:Decrypt の文は条件も限定も無い Resource = \"*\" になってはならない（AC-8-3-2）"
   }
 

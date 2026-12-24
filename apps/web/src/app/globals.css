@@ -33,6 +33,9 @@
   --et-sidebar-foreground: #e2e8f0;
   --et-sidebar-muted: #94a3b8;
   --et-sidebar-active: #1e293b;
+  --et-header: #0f172a;
+  --et-header-foreground: #e2e8f0;
+  --et-header-border: #0f172a;
   color-scheme: light;
   --et-radius-card: 16px;
   --et-radius-control: 10px;
@@ -92,6 +95,9 @@
   --et-sidebar-foreground: #e6e9f2;
   --et-sidebar-muted: #9aa4bd;
   --et-sidebar-active: #131a2e;
+  --et-header: #0b1020;
+  --et-header-foreground: #e6e9f2;
+  --et-header-border: #243049;
   color-scheme: dark;
   --et-shadow: 0 1px 3px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.75);
   --et-shadow-hover: 0 2px 6px rgba(0,0,0,.5), 0 28px 56px -18px rgba(129,140,248,.40);
@@ -132,6 +138,9 @@
   --color-et-sidebar-foreground: var(--et-sidebar-foreground);
   --color-et-sidebar-muted: var(--et-sidebar-muted);
   --color-et-sidebar-active: var(--et-sidebar-active);
+  --color-et-header: var(--et-header);
+  --color-et-header-foreground: var(--et-header-foreground);
+  --color-et-header-border: var(--et-header-border);
   --font-sans: "Zen Kaku Gothic New", system-ui, sans-serif;
   --font-numeric: "Space Grotesk", "Zen Kaku Gothic New", system-ui, sans-serif;
 }

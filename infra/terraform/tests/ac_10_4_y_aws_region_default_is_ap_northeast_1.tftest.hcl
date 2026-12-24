@@ -55,6 +55,10 @@ variables {
   cognito_domain_prefix                      = "effort-tracker-dummy"
   role_cookie_signing_key                    = "dummy-role-cookie-signing-key-0123456789"
   public_origin                              = "https://public.example.test"
+
+  # aws_account_id のダミー値。12桁の 0 は作り物であり、実在のアカウント ID ではない
+  # （AC-3-6・AC-3-9）。10-4-ag の検証（12桁の数字）を通る形にしてある。
+  aws_account_id = "000000000000"
 }
 
 # --- AC-10-4-y: aws_region の既定値（ap-northeast-1） ------------------------
@@ -62,7 +66,7 @@ run "aws_region_default_is_ap_northeast_1" {
   command = plan
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource == "arn:aws:ssm:ap-northeast-1:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.domain_api_ssm.policy).Statement[0].Resource]) : r] == ["arn:aws:ssm:ap-northeast-1:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_name}"]
     error_message = "aws_region の既定値は ap-northeast-1 でなければならない（AC-3-1・D-3）"
   }
 }

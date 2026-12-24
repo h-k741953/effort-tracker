@@ -36,6 +36,10 @@ variables {
   cognito_domain_prefix                      = "effort-tracker-dummy"
   role_cookie_signing_key                    = "dummy-role-cookie-signing-key-0123456789"
   public_origin                              = "https://public.example.test"
+
+  # aws_account_id のダミー値。12桁の 0 は作り物であり、実在のアカウント ID ではない
+  # （AC-3-6・AC-3-9）。10-4-ag の検証（12桁の数字）を通る形にしてある。
+  aws_account_id = "000000000000"
 }
 
 # --- 2026-11-10 追記（#143・ADR 0024）: IAM の権限の限定と自己保護の Deny ----

@@ -29,6 +29,10 @@ variables {
   cognito_domain_prefix                      = "effort-tracker-dummy"
   role_cookie_signing_key                    = "dummy-role-cookie-signing-key-0123456789"
   public_origin                              = "https://public.example.test"
+
+  # aws_account_id のダミー値。12桁の 0 は作り物であり、実在のアカウント ID ではない
+  # （AC-3-6・AC-3-9）。10-4-ag の検証（12桁の数字）を通る形にしてある。
+  aws_account_id = "000000000000"
 }
 
 # --- AC-10-4-f: BFF 実行ロールの InvokeFunctionUrl 権限 ---------------------
@@ -48,7 +52,7 @@ run "bff_ssr_role_invoke_function_url_is_scoped_to_domain_api_only" {
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource == aws_lambda_function.domain_api.arn
+    condition     = [for r in try(tolist(jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource), [jsondecode(aws_iam_role_policy.bff_ssr_invoke_domain_api.policy).Statement[0].Resource]) : r] == [aws_lambda_function.domain_api.arn]
     error_message = "BFF/SSR 実行ロールの lambda:InvokeFunctionUrl の Resource はドメイン API の当該関数 ARN に限定し、\"*\" にしてはならない（AC-7-1）"
   }
 

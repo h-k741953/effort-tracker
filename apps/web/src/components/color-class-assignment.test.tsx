@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
+import { AppHeader } from "./app-header";
 import { Button, type ButtonVariant } from "./button";
 import { StatusBadge, type StatusBadgeState } from "./status-badge";
 import { Card } from "./card";
@@ -12,7 +13,7 @@ import { SelectField } from "./select-field";
 import { SideNav } from "./side-nav";
 
 // docs/specs/design-system.md AC-6 の表が名指しする色トークンの割当
-// （6-1 / 6-2 / 6-4 / 6-6 / 6-7 / 6-12 / 6-13。検証手段は AC-10-3-b）。
+// （6-1 / 6-2 / 6-4 / 6-6 / 6-7 / 6-11 / 6-12 / 6-13。検証手段は AC-10-3-b）。
 //
 // 各コンポーネントを描画し、表が名指しした対象要素の class に、該当
 // トークン --X を指すユーティリティ（bg-X / text-X / border-X）が現れる
@@ -196,6 +197,23 @@ describe("色トークンの割当 - AC-6（AC-10-3-b）", () => {
     it("invalid が真のとき --danger を指す", () => {
       render(<SelectField id="h" label="時" value="9" options={options} onChange={() => {}} invalid />);
       expect(classesOf(screen.getByRole("combobox"))).toContain("border-danger");
+    });
+  });
+
+  // 10-3-b: AppHeader（6-11）は、ヘッダー専用の3トークンを持ち、それまでの地・文字・下線の
+  // トークンを持たない。
+  describe("AppHeader（6-11）", () => {
+    it.each(["bg-et-header", "text-et-header-foreground", "border-et-header-border"])(
+      "<header> は %s を持つ",
+      (token) => {
+        render(<AppHeader />);
+        expect(classesOf(screen.getByRole("banner"))).toContain(token);
+      },
+    );
+
+    it.each(["bg-background", "text-foreground", "border-border"])("<header> は %s を持たない", (token) => {
+      render(<AppHeader />);
+      expect(classesOf(screen.getByRole("banner"))).not.toContain(token);
     });
   });
 

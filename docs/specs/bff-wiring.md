@@ -40,7 +40,7 @@ Issue #54 の仕様。**ブラウザ → Next.js Route Handler → ドメイン 
 |---|---|---|
 | P-1 | **ブラウザ → Next.js Route Handler → Lambda の一方通行。** Route Handler 以外から Lambda を呼ばない。Lambda 呼び出しは `apps/web/src/lib/lambda-client.ts` に集約する | `docs/rules/architecture.md` |
 | P-2 | ドメイン API の Function URL は `authorization_type = "AWS_IAM"`。**呼べるのは SigV4 署名できる主体のみ**で、ブラウザから直接到達する経路は構造的に無い | ADR 0003・契約 P-1・`docs/rules/cost-guardrails.md` |
-| P-3 | BFF（Next.js サーバーの Lambda）は**自身の実行ロール**で SigV4 署名する。**Vercel OIDC Federation を使わない**（`@vercel/oidc-*` を使わない）。実行ロールの権限は `lambda:InvokeFunctionUrl` をドメイン API の当該関数のみに限る | ADR 0014・`infra-terraform.md` AC-7-1 |
+| P-3 | BFF（Next.js サーバーの Lambda）は**自身の実行ロール**で SigV4 署名する。**Vercel OIDC Federation を使わない**（`@vercel/oidc-*` を使わない）。実行ロールの権限は `infra-terraform.md` AC-7-1 が持つ（**2026-12-17 改訂（#214）**: 権限の字面を書き写さず、参照へ置き換えた。`infra-terraform.md` D-30 ⑦） | ADR 0014・ADR 0027・`infra-terraform.md` AC-7-1 |
 | P-4 | **長期認証情報を使わない。ランタイムの AWS 認証に外部 IdP との federation を挟まない**（`AWS_ROLE_ARN` 等の環境変数を設けない） | `docs/rules/security.md` |
 | P-5 | **操作者は `X-Actor-Id` / `X-Actor-Role` の2ヘッダで伝え、SigV4 の署名対象に含める。** ゲストは両ヘッダを送らない。**その実現は `lambda-client.ts` の責務** | 契約 D-2・AC-1-4〜1-8／終端仕様 AC-6-3 |
 | P-6 | `X-Actor-Id` は検証済みトークンの `sub` からのみ、`X-Actor-Role` は BFF が検証したロール Cookie（無ければ `Engineer`）からのみ決める | 終端仕様 AC-5-1・5-2・5-5・5-11 |
