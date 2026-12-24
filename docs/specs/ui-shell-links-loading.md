@@ -10,12 +10,12 @@ Issue #237 の仕様。複数の画面にまたがる3つの要求（メニュ�
 
 各条文の「決定者」欄は次の2つを使い分ける。1行に両方があるときは、どこまでがどちらに当たるかを欄に書く。
 
-- **人間** —— 下の D-1〜D-12 と D-16 が述べていることそのもの（D-1〜D-12 は 2026-12-23、D-16 は 2026-12-24。いずれも AskUserQuestion での明示選択）
+- **人間** —— 下の D-1〜D-12 と D-16・D-17 が述べていることそのもの（D-1〜D-12 は 2026-12-23、D-16・D-17 は 2026-12-24。いずれも AskUserQuestion での明示選択）
 - **起案（承認済み）** —— D-1〜D-12 を条文にするために AI が補った解釈・当てはめ・細部で、**人間が承認した**もの（2026-12-23 の D-13 か D-14、2026-12-24 の D-15）
 
 **「決定者」欄の無い記述**（スコープ外、表の前後の地の文、組み立ての表、AC-5 のテストと限界、`design-system.md` へ取り込む行）のうち、要求や判断に当たるものは、「人間」と書いていなければ、すべて**起案（承認済み）**である。ただ「起案」とだけ書いたものも同じである。例外は、AC-5 の 4-11〜4-17 の行の、`pageshow` を入口を押した後に送る指定で、人間が求めたものである（出所は D-15 の行）。
 
-| # | 人間の決定（D-1〜D-14 は 2026-12-23、D-15・D-16 は 2026-12-24） |
+| # | 人間の決定（D-1〜D-14 は 2026-12-23、D-15〜D-17 は 2026-12-24） |
 |---|---|
 | D-1 | メニューもヘッダーも画面に固定し、本文だけがスクロールする。メニューは常に画面の最下部まで届き、項目が収まらないときはメニューの中がスクロールする。狭い画面での変形は今回扱わない |
 | D-2 | 下線つきの文字リンク7か所と、ログイン画面の3つの入口の、計10か所すべてを対象とする。要素はリンクのまま、見た目を secondary のボタンに揃え、ホバーで地色を変える（既存の `--et-hover` を使う） |
@@ -33,6 +33,7 @@ Issue #237 の仕様。複数の画面にまたがる3つの要求（メニュ�
 | D-14 | D-13 の後に足した起案・改めた起案を、すべて承認する。3-18 と限界 5-16 は個別に、残りはまとめて承認した。対象は、PR #244 でマージされた版（`18849ff`）の本仕様と、同じ版でほかの仕様に書いた #237 の承認前の起案である（出所: Issue #245）。その後に改めた AC-5 の 4-11〜4-17 の行の `pageshow` の読み方（送る時点と、受け手を数えるときに `persisted` を偽とすること）は含まない（それらは D-15 の行） |
 | D-15 | AC-5 の 4-11〜4-17 の行（4-16 の検査）に AI が補った、受け手が残っていないかを数えるときは `pageshow` の `persisted` を偽にするという指定を承認する（AskUserQuestion での明示選択）。同じ行の、`pageshow` を入口を押した後に送る指定は、この承認の対象ではない。人間が Issue #245 の本文「やること」の2点目 (2) で求めたものである |
 | D-16 | 表示中と同じ画面へのリンクを押しても、本文のスクロール位置が先頭へ戻らないことは、限界に書いて受け入れる（5-8。出所: PR #249 の Info I-1） |
+| D-17 | ロール切替の「送信中」の文字と輪は、ヘッダーのアプリ名と同じ色にする。部品の `tone` に `"header"` を足して与える（3-14。出所: PR #249 の往復3 W-1。明色のヘッダーの地を濃紺にした（`design-system.md` 6-11）ため、`--muted-foreground` では約 2.4:1 になり読めない） |
 
 **D-8 と D-4・D-6 の関係**: D-8 (i) は、D-4 の「『読み込み中』の文言を添える」と D-6 (iii) の「輪と文言を出す」を、**リンクの中に限って**緩める。取得中・送信中の表示には、D-4 と D-6 がそのまま効く。リンクの中でも、300 ミリ秒の遅れ（D-6 (i)）と、動きを抑える設定で輪を止めること（D-6 (iii)）は変わらない。
 
@@ -123,13 +124,13 @@ S-4（サイドバーの契約の取得中）と S-5（サインインの2つの
 
 ```ts
 export type LoadingIndicatorProps =
-  // 領域の形。label は「読み込み中」か「送信中」。tone はサイドメニューの中に置くときだけ渡す（3-17）
-  | { label: string; tone?: "sidebar"; children?: never; pending?: never }
+  // 領域の形。label は「読み込み中」か「送信中」。tone はサイドメニューの中（3-17）かヘッダーの中（3-14）に置くときだけ渡す
+  | { label: string; tone?: "sidebar" | "header"; children?: never; pending?: never }
   // リンクの形。children はリンクの文字（AC-4）。pending は `<a>` の中に置くときだけ渡す（4-13）
   | { children: string; pending?: boolean; label?: never; tone?: never };
 ```
 
-この型は、`tone` と `pending` を含めて起案（承認済み）である。
+この型は、`tone` と `pending` を含めて起案（承認済み）である。`tone` の `"header"` は人間の決定（D-17）である。
 
 | # | 要求 | 決定者 |
 |---|---|---|
@@ -140,10 +141,10 @@ export type LoadingIndicatorProps =
 | 3-5 | 読み上げ: `role="status"` の要素を**描いた直後から**1つ置き、遅れの後に中へ文言を入れる（空の領域へ文言が入ることで読み上げられる）。`aria-live` 属性は書かない（`role="status"` が意味を持つ。入力フォームの `aria-live="polite"` の領域と取り違えないため） | 起案（承認済み） |
 | 3-6 | 輪は `size-4 shrink-0 rounded-full border-2 border-current border-t-transparent`、回転は `motion-safe:animate-spin` とする。回転の時間とキーフレームは Tailwind の組み込みが持ち、トークンも `@keyframes` も足さない（理由は下）。色は文字色を継ぐ。2つの形で同じ輪を使い、リンクの形は重ねるための語だけを加える（「AC-4 の組み立て」の (G)）。どちらの輪もテキストを持たない。領域の形の輪は `aria-hidden="true"` を付け、リンクの形の輪には付けない（4-4） | 起案（承認済み） |
 | 3-7 | `prefers-reduced-motion: reduce` では輪が止まったまま、輪と文言を出す。遅れは CSS のアニメーションでなくタイマーで作る（`design-system.md` 4-8 が全アニメーションを止めるため、CSS で遅らせると動きを好まない利用者だけ見え方が変わる） | 輪を止めて輪と文言を出すことは人間（D-6 (iii)）。タイマーで作ることは起案（承認済み） |
-| 3-8 | 領域の形の文字色は `--muted-foreground` とし、地が `--background` か `--surface` のところに置く。ボタンとリンクの中には置かない。リンクの中に置いてよいのはリンクの形だけであり、リンクの形は色を指定せずリンクの文字色を継ぐ。例外として、`tone="sidebar"` を渡した領域の形は、サイドメニューの地に置く（3-17） | 起案（承認済み） |
+| 3-8 | 領域の形の文字色は `--muted-foreground` とし、地が `--background` か `--surface` のところに置く。ボタンとリンクの中には置かない。リンクの中に置いてよいのはリンクの形だけであり、リンクの形は色を指定せずリンクの文字色を継ぐ。例外は2つで、`tone="sidebar"` を渡した領域の形はサイドメニューの地に（3-17）、`tone="header"` を渡した領域の形はヘッダーの地に置く（3-14） | 起案（承認済み）。`tone="header"` は人間（D-17） |
 
 - **`?: never` を書く理由**: `props-contract.test.ts` は `keyof` で props のキーを読む。union の `keyof` は全部の枝に共通するキーだけになるため、書かないとキーが0個と読まれて `design-system.md` 10-5 の検査が落ちる。書けば `label`・`children`・`tone`・`pending` の4つが読まれ、検査の述語は変えずに済む（4つになることは起案・承認済み）
-- **コントラスト（領域の形）**: `--background` の上は明色（`#475569` / `#eef1f7`）約 6.7:1・暗色（`#9aa4bd` / `#0b1020`）約 7.6:1、`--surface` の上は明色（`#ffffff`）約 7.6:1・暗色（`#131a2e`）約 6.9:1 で、`design-system.md` 3-3・3-3-b の下限 4.5:1 を満たす。輪は文字と同じ色なので同じ比になる
+- **コントラスト（領域の形）**: `--background` の上は明色（`#475569` / `#eef1f7`）約 6.7:1・暗色（`#9aa4bd` / `#0b1020`）約 7.6:1、`--surface` の上は明色（`#ffffff`）約 7.6:1・暗色（`#131a2e`）約 6.9:1 で、`design-system.md` 3-3・3-3-b の下限 4.5:1 を満たす。ヘッダーの地の上は `tone="header"` の `--et-header-foreground` で、明色（`#e2e8f0` / `#0f172a`）約 14.5:1・暗色（`#e6e9f2` / `#0b1020`）約 15.6:1 となり、同 3-20 の下限 4.5:1 を満たす。輪は文字と同じ色なので同じ比になる
 - **回転に Tailwind の組み込みを使う理由**: `design-system.md` 4-7 は、与えてよい動きに回転を挙げておらず、動きの値を 4-9 のトークンに、キーフレームを `globals.css` に持たせている。4-9 のトークンはハンドオフの値を再現するためのもので、回る輪はハンドオフに無い。使う部品も1つだけなので、トークンを増やさず（同 1-4）、余白や文字の大きさと同じく Tailwind の既定に任せる。値の持ち主は Tailwind の1か所のままである。4-7 の改定は末尾の「取り込む行」に置く。動きを抑える設定で止めることは、`motion-safe:` と同 4-8 がそのまま担う
 - **ボタンの中に出さない理由**: `primary` の地はグラデーションで、色の組が増える。`Button` に props を足すと D-3 と `design-system.md` 6-2 に触れる
 
@@ -180,7 +181,7 @@ export type LoadingIndicatorProps =
 |---|---|---|
 | 3-12 | 保存・削除・締め・承認・差戻しの送信中に、`label` を「送信中」として出す。送信中とは、要求を送ってから、応答か例外を受けるまでとする。応答の種類によらず、受けたら消す —— 401 で `router.refresh()` を呼ぶときも、描き直しを待たずに消す（勤務月の表現は画面に残っている）。409 で取り直す間は、送信中でなく取得中（3-9）である。押した操作のある区画の、操作ボタンの並びの直後に置く —— 保存・削除は入力フォーム、締めは「勤務月を締める」の `Card`、承認・差戻しは「承認」の `Card` | 送信中に出すこと（D-4）と、削除・差戻しを含むこと（D-6 (iv)）は人間。送信中の範囲と置き場所は起案（承認済み） |
 | 3-13 | 同時に出すのは1つだけとする。例えば保存の送信中に、締めの区画には出さない。`WorkMonthView` は通信中を真偽でなく「どの区画の操作か」（`"daily-record"`・`"close"`・`"review"`・無し）で持ち、二重送信の抑止（Web 設計 M-2 の「通信中」）は区画を問わず効かせ続ける。区画の部品へは、下の「送信中の props」のとおり `busy` と `sending` の2つを渡す | 起案（承認済み） |
-| 3-14 | デモ用ロール切替の送信中に、`label` を「送信中」として出す。送信中とは、`POST /api/auth/role` を送ってから、応答か例外を受けるまでとする。`RoleSwitchControl` の中で、`RoleSwitcher` の**直前**（左）に、`RoleSwitcher` と同じ行（`flex items-center justify-end gap-2`）で置く。二重送信の抑止（Web 設計 L-4）は変えない | 出すことは人間（D-5）。送信中の範囲と置き場所は起案（承認済み） |
+| 3-14 | デモ用ロール切替の送信中に、`label` を「送信中」として出す。送信中とは、`POST /api/auth/role` を送ってから、応答か例外を受けるまでとする。`RoleSwitchControl` の中で、`RoleSwitcher` の**直前**（左）に、`RoleSwitcher` と同じ行（`flex items-center justify-end gap-2`）で置く。色は `tone="header"` で与える。渡すと、文字色が `text-muted-foreground` でなく `text-et-header-foreground` になる。ほかは領域の形と同じである。二重送信の抑止（Web 設計 L-4）は変えない | 出すこと（D-5）と色（D-17）は人間。送信中の範囲と置き場所は起案（承認済み） |
 
 **送信中の props**（起案。署名の持ち主は Web 設計 M-11）。「区画」は、`WorkMonthView` が 3-13 のとおり持つ値である。
 
@@ -285,7 +286,7 @@ export type LoadingIndicatorProps =
 | 2-4 の述語・2-3 の取りこぼし・2-5 の書き写し | `app/_components/link-appearance.test.ts`（新規） | (i) 2-4 の述語に、secondary の語へ1語を足した `class` を与える —— `w-full`・`self-start`・`mt-2` は適合、`text-foreground`・`px-4`・`border-primary`・`font-bold`・`hover:bg-surface`・`hover:w-full` は違反。(ii) `app/_components/` 直下の実装 `*.tsx` を構文木で読み、文字列・テンプレートの中に `underline` の語が無い（コメントは数えない）。(iii) `apps/web/src` 配下の実装 `*.ts`・`*.tsx`（テストと `test-support/` を除く）を構文木で読み、文字列・テンプレートの中に `motion-safe:active:scale-(--et-press)` の語を持つファイルが `components/button.tsx` だけである（押下の縮みを持つのはボタンだけ＝`design-system.md` 4-7。クラスを書き写せば 2-2 のため必ず現れる）。`buttonClassName` をリンクのファイルが直に呼ぶか、共通の部品や定数を経るかは問わない。(ii)(iii) は走査が0件なら失敗とし、違反の字面を与えると当たる陽性対照を添える |
 | 2-5・2-6 | `components/button.test.tsx`（既存へ追加） | `buttonClassName(v)` の語の集合が、`<Button variant={v}>` の `class` の語の集合と3値すべてで一致する。`primary`・`danger` の語のうち、バリアントに `hover` を含むものが、既存の `motion-safe:hover:translate-y-(--et-btn-lift)` だけである（地色のほか、明るさや文字色で足したホバーも落ちる） |
 | 3-2〜3-8 | `components/loading-indicator.test.tsx`（新規） | 領域の形を、`label` を「読み込み中」と「送信中」にした2通りで描く。偽の時計で、描いた直後と 299 ミリ秒では `status` のロールの要素がちょうど1つあり、テキストが空で、輪が無い。300 ミリ秒で、テキストが `label` と一致し、輪がちょうど1つ出て、3-6 のクラスと `aria-hidden="true"` を持つ。`aria-live` 属性が無い。`status` の要素に `text-muted-foreground` がある。299 ミリ秒で外すと、残るタイマーが0件。型テスト（`@ts-expect-error`。`npx tsc --noEmit` が読む）: `label` と `children` の両方・どちらも無し・`children` に要素、の3つが型エラーになる |
-| 3-2・3-17・4-13 | 同上 | `tone="sidebar"` の領域の形で、`status` の要素に `text-et-sidebar-muted` があり `text-muted-foreground` が無い。`tone` を渡さなければ逆になる。リンクの形を `Link` の外に描き、`pending` を真にすると 300 ミリ秒で輪が出て、偽へ戻すとただちに消える。`Link` の中で `pending={false}` を渡すと、押しても輪が出ない（渡した値が優先される）。型テスト: `children` と `tone`・`label` と `pending` の組がどちらも型エラーになる |
+| 3-2・3-17・4-13 | 同上 | `tone="sidebar"` の領域の形で、`status` の要素に `text-et-sidebar-muted` があり `text-muted-foreground` が無い。`tone="header"` では `text-et-header-foreground` があり、`text-muted-foreground` と `text-et-sidebar-muted` が無い。`tone` を渡さなければ `text-muted-foreground` だけがあり、ほかの2つが無い。リンクの形を `Link` の外に描き、`pending` を真にすると 300 ミリ秒で輪が出て、偽へ戻すとただちに消える。`Link` の中で `pending={false}` を渡すと、押しても輪が出ない（渡した値が優先される）。型テスト: `children` と `tone`・`label` と `pending` の組がどちらも型エラーになる |
 | 3-16〜3-18 | `components/side-nav-loading.test.tsx`（新規） | `loading` の項目を先頭に、`href` を持つ項目・`options` を持つ項目・`footerItems` を混ぜて描く。`status` のロールの要素がちょうど1つあり、文書の順で最初の `link`・`button` より前にある。**その要素が `text-et-sidebar-muted` を持ち、`text-muted-foreground` を持たない**（`tone` は省略でき、渡し忘れが型では落ちないため、渡す側の描画で読む）。その祖先に、`min-h-9`・`px-3`・`py-2`・`text-sm` をすべて持つ要素が、描いた直後からある。300 ミリ秒でテキストが、与えた `label` と一致する（`読み込み中` と、それと異なる文字列の2通りで描く。部品が文言を内蔵した誤りを落とす）。`link` と `button` の数・名・順と、`aria-current` を持つ要素の数が、`loading` の項目を除いた描画と同じである。`loading` の項目の中に `rounded-full` で `border-t-transparent` を持たない要素（丸印）が無い。文書に `aria-busy` 属性が無い。型テスト: `current: true` の `loading` の項目が型エラーになる |
 | 3-15 | `lib/side-nav-items.test.ts`（既存へ追加） | 技術者で `thisMonth` が `{ kind: "loading" }` のとき、`items` の先頭が `{ label: "読み込み中", loading: true, current: false }` で、残りが `hidden` のときと同じ。「今月の入力」が無い。承認者とゲストでは、`{ kind: "loading" }` を渡しても `hidden` を渡したときと同じ |
 | 3-15・3-19〜3-21 | `app/_components/app-side-nav.test.tsx`（既存へ追加） | 技術者で R-10 の応答を保留して 300 ミリ秒進めると、`読み込み中` が出て「今月の入力」が無い。299 ミリ秒までは `status` のロールの要素があってテキストが空である。応答が1件なら `link`、2件なら `button` の「今月の入力」に替わり、`status` のロールの要素が無い。0件・401・403・500・例外のどれでも、`status` のロールの要素も「今月の入力」も無く、`router.refresh()` の呼び出しが0回である。0回は、このファイルがすでに持つ `next/navigation` の差し替えの記録（`useRouter` がいつも返す同じ `router` の `refresh`。`vi.fn`）で読む。記録は描く前に消し、`status` のロールの要素が消えた後に読む（応答を反映する前に読むと、呼ぶ実装でも0回になる）。承認者とゲストには、最初から `status` のロールの要素が無い。サーバーの描画（`react-dom/server` の `renderToString`）では、技術者に `status` のロールの要素があり、`読み込み中` の文字が無い。技術者で契約 `c-001` を取った後、`viewer` を承認者、続けて技術者へ替え、2回目の応答を保留している間は、`読み込み中` が出て（300 ミリ秒の後）、`c-001 × 当月` の勤務月画面で「自分の勤務月」に `aria-current="page"` が付く |
@@ -299,7 +300,7 @@ export type LoadingIndicatorProps =
 | 4-2・4-8 の取りこぼし | `app/_components/link-pending-coverage.test.ts`（新規。走査） | `apps/web/src` 配下の実装 `*.tsx` を構文木で読み、`next/link` の既定の輸入で描く要素のすべてが、中（`{…}` の中を含む）に `LoadingIndicator` を1つ以上持ち、そのどれにも `label` と `pending` が無く、直接の子に空白でない文字を直に書いていない。`next/link` を輸入するファイルに、`prefetch` という名の JSX の属性もオブジェクトのキーも無い（コメントは数えない。コメントまで禁じるのは 4-9 の2つのファイルだけで、`this-month-prefetch.test.ts` が読む）。`app/` 配下に `loading.*`（`tsx`・`ts`・`jsx`・`js`）が無い。読んだリンクが0件なら失敗。部品の無いリンク・部品の外に文字を直に書いたリンク・領域の形を入れたリンク・`pending` を渡したリンク・`prefetch` を渡すリンク・`loading.tsx` のそれぞれを違反として読む陽性対照と、丸印を `{条件 ? <Marker /> : null}` と書いたリンクを適合と読む対照を添える。直接の子であること・ちょうど1つであること・`{…}` で書いた文字が外に残っていないことは、上の2行の描画が読む。`this-month-prefetch.test.ts` は変えない |
 | 4-12・4-13 のつなぎ | `app/_components/login-entries.test.tsx`（既存へ追加） | `LoginEntries` を描き、3つの入口の順が、ゲスト・メール・Google である。メールと Google の入口をそれぞれ押して 300 ミリ秒進めると、押した入口の中にだけ輪が1つ出る（`LoginEntries` が `SignInEntries` を使わずに自分で `<a>` を描いた誤りを落とす）。遷移は `document` に置いた受け手で止める。入口の数は既存の検査が読む。`<a>` の数と書き方は構文木では読まない（配列から `<a>` を1つだけ書いた形も正しい） |
 
-- **`tone` を渡す側で読むこと**（起案）: 3-9〜3-11 の6つの view、3-12・3-13 の3つの区画、3-14 の行では、`status` のロールの要素が `text-muted-foreground` を持ち `text-et-sidebar-muted` を持たないことも読む（`tone` を誤って渡しても型では落ちないため）。サイドメニューの側は 3-16〜3-18 の行が読む
+- **`tone` を渡す側で読むこと**（起案）: 3-9〜3-11 の6つの view、3-12・3-13 の3つの区画では、`status` のロールの要素が `text-muted-foreground` を持ち、`text-et-sidebar-muted` と `text-et-header-foreground` を持たないことも読む。3-14 の行では、`text-et-header-foreground` を持ち、`text-muted-foreground` と `text-et-sidebar-muted` を持たないことも読む（`tone` を誤って渡しても型では落ちないため）。サイドメニューの側は 3-16〜3-18 の行が読む
 - **D-13 の後、D-14 までに改めた読み方**（起案。D-14 で承認済み）: D-13 の時点からあった行のうち、次の部分である。要求は変えていない
   - 2-4・2-3・2-5 の行の (ii)(iii)（コメントを数えないこと、`src` の全体を読むこと、`buttonClassName` を直に呼ぶことを求めないこと）
   - 2-5・2-6 の行の `hover` のバリアントの読み方
@@ -354,7 +355,7 @@ export type LoadingIndicatorProps =
 | AC-4 の 4-7 | 与えてよい動きの列挙に「待っていることを示す輪の回転」を足し、次の文を加える:「輪の回転は `LoadingIndicator` だけが使い、Tailwind の組み込みの `animate-spin` で与える。時間とキーフレームは Tailwind が持ち、4-9 のトークンにも `globals.css` の `@keyframes` にも足さない」。`motion-safe:` の下でだけ与えることは変えない。4-8、4-9 の表、`globals.css` も変えない（本仕様 3-6） |
 | AC-5 の柱書 | 台帳の本数を13本から14本へ改め、足した理由（本仕様 D-4・D-6）を添える |
 | AC-5 の台帳 | 行を足す: `5-1-n`、`LoadingIndicator`、`loading-indicator.tsx`、全画面（ログイン画面ではリンクの形だけ）、導出元は本仕様 AC-3・AC-4 |
-| AC-6 の表 | 行を足す: `6-15`、`LoadingIndicator`、公開 props は `label: string`（領域の形）か `children: string`（リンクの形）の**どちらか一方だけ**（型は本仕様 AC-3。標準属性を継承しない）、出力・a11y は本仕様 3-3〜3-8（領域の形）と 4-3〜4-7・4-10（リンクの形）。領域の形に `tone?: "sidebar"`（本仕様 3-17）、リンクの形に `pending?: boolean`（本仕様 4-13）を加える |
+| AC-6 の表 | 行を足す: `6-15`、`LoadingIndicator`、公開 props は `label: string`（領域の形）か `children: string`（リンクの形）の**どちらか一方だけ**（型は本仕様 AC-3。標準属性を継承しない）、出力・a11y は本仕様 3-3〜3-8（領域の形）と 4-3〜4-7・4-10（リンクの形）。領域の形に `tone?: "sidebar" \| "header"`（本仕様 3-17・3-14）、リンクの形に `pending?: boolean`（本仕様 4-13）を加える |
 | AC-6 の表 6-13 | `SideNavItem` の形に、**取得中の項目** `{ label: string; loading: true; current: false }` を足す。`LoadingIndicator` を `label` と `tone="sidebar"` で描き、リンクにもボタンにもしない（6-13-vi）。props のキーは変えない。出所は本仕様 D-10 |
 | AC-6 の DOM 契約 6-13-ii〜6-13-v | 4つの契約が「項目」と数えるものから取得中の項目を除く、と足す。`href` を持つ項目と `options` を持つ項目への要求は変えない |
 | AC-6 の DOM 契約 | `6-13-vi` を足す: 取得中の項目は、本仕様 3-16・3-18 のとおり、与えた位置に `status` のロールの要素として現れ、`link`・`button`・丸印・`aria-current` を持たない |
