@@ -39,7 +39,7 @@ function nextFontGoogleUsers(root: string, files: readonly string[]): string[] {
   return files.filter((file) => /next\/font\/google/.test(readFileSync(path.join(root, file), "utf8")));
 }
 
-// AC-2 の35トークン（表 2-1-a 〜 2-1-ai）。名前と明色・暗色の値は AC-2 の表の字面から
+// AC-2 の36トークン（表 2-1-a 〜 2-1-aj）。名前と明色・暗色の値は AC-2 の表の字面から
 // 読む（AC-10-1）。テスト側に書いた写しを期待値にすると、表を書き換えても写しと
 // globals.css が一致したまま緑になり、表と突き合わせたことにならない（10-4 と同じ理由）。
 // 表は AC-2 の節の中だけから読む。0件のとき、および形の合わない `2-1-N` 行を
@@ -266,7 +266,7 @@ describe("globals.css - AC-1: トークンの定義場所と形式", () => {
 
   // AC-1-4: 許す名前は AC-2 の表のトークン・その --color-* のマッピング・
   // --font-sans / --font-numeric・AC-4-9 の表のトークンだけ（10-1-a）。
-  it("1-4: :root（明色）のカスタムプロパティは AC-2 の35トークンと AC-4-9 の表のトークンのみである", () => {
+  it("1-4: :root（明色）のカスタムプロパティは AC-2 の36トークンと AC-4-9 の表のトークンのみである", () => {
     const names = [...lightTokens.keys()].sort();
     const expected = [...TOKENS.map((t) => t.name), ...MOTION_TOKENS.map((t) => t.name)].sort();
     expect(names).toEqual(expected);
@@ -274,7 +274,7 @@ describe("globals.css - AC-1: トークンの定義場所と形式", () => {
 
   // AC-10-1-a: 暗色側も同じ母集団で読む。1-4 は「表に無いトークンを増やさない」
   // であり、明色だけを読むと暗色ブロックへ足したトークンが素通りする。
-  it("1-4: 暗色（:root[data-theme=dark]）のカスタムプロパティは AC-2 の35トークンと AC-4-9 の暗色の欄に値があるトークンのみである", () => {
+  it("1-4: 暗色（:root[data-theme=dark]）のカスタムプロパティは AC-2 の36トークンと AC-4-9 の暗色の欄に値があるトークンのみである", () => {
     const names = [...darkTokens.keys()].sort();
     const expected = [
       ...TOKENS.map((t) => t.name),
@@ -374,8 +374,8 @@ describe("globals.css - AC-2: セマンティック色トークンの名称と�
     );
   });
 
-  it("2-2 の母集団: AC-2 の表は35トークンである（明色・暗色の両方に定義する対象の件数）", () => {
-    expect(TOKENS).toHaveLength(35);
+  it("2-2 の母集団: AC-2 の表は36トークンである（明色・暗色の両方に定義する対象の件数）", () => {
+    expect(TOKENS).toHaveLength(36);
   });
 
   it.each(TOKENS)("2-2: --$name は明色 $light / 暗色 $dark を持つ", ({ name, light, dark }) => {

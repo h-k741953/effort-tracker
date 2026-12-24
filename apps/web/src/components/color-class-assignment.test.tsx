@@ -11,9 +11,13 @@ import { FieldError } from "./field-error";
 import { ErrorBanner } from "./error-banner";
 import { SelectField } from "./select-field";
 import { SideNav } from "./side-nav";
+import { Pagination } from "./pagination";
+import { RoleSwitcher } from "./role-switcher";
+import { ThemeToggle } from "./theme-toggle";
 
 // docs/specs/design-system.md AC-6 の表が名指しする色トークンの割当
-// （6-1 / 6-2 / 6-4 / 6-6 / 6-7 / 6-11 / 6-12 / 6-13。検証手段は AC-10-3-b）。
+// （6-1 / 6-2 / 6-4 / 6-6 / 6-7 / 6-10 / 6-11 / 6-12 / 6-13 / 6-14。検証手段は AC-10-3-b。
+// 切替の外枠は 6-3 と 6-14）。
 //
 // 各コンポーネントを描画し、表が名指しした対象要素の class に、該当
 // トークン --X を指すユーティリティ（bg-X / text-X / border-X）が現れる
@@ -36,8 +40,8 @@ describe("色トークンの割当 - AC-6（AC-10-3-b）", () => {
       // グラデーションを重ねる（from-primary / to-et-grad-to）。
       primary: ["bg-primary", "text-primary-foreground", "from-primary", "to-et-grad-to"],
       danger: ["bg-danger", "text-danger-foreground"],
-      // 6-2: secondary のホバーの地色は --et-hover。
-      secondary: ["bg-surface", "text-surface-foreground", "border-border", "hover:bg-et-hover"],
+      // 6-2: secondary のホバーの地色は --et-btn-hover。
+      secondary: ["bg-surface", "text-surface-foreground", "border-border", "hover:bg-et-btn-hover"],
     };
     const ALL_TOKEN_CLASSES = Array.from(
       new Set(Object.values(VARIANT_TOKEN_CLASSES).flat()),
@@ -97,6 +101,39 @@ describe("色トークンの割当 - AC-6（AC-10-3-b）", () => {
         classesOf(screen.getByRole("button", { name: "操作" })),
         defaultVariant,
       );
+    });
+  });
+
+  // 10-3-b: ホバーの地色。語は class を空白で割った1語の全体で比べる。
+  describe("ボタンのホバーの地色（6-2 / 6-10）", () => {
+    it("secondary の Button は hover:bg-et-btn-hover を持ち、hover:bg-et-hover を持たない", () => {
+      render(<Button variant="secondary">操作</Button>);
+      const classes = classesOf(screen.getByRole("button", { name: "操作" }));
+      expect(classes).toContain("hover:bg-et-btn-hover");
+      expect(classes).not.toContain("hover:bg-et-hover");
+    });
+
+    it.each(["前へ", "次へ"])(
+      "Pagination の「%s」は hover:bg-et-btn-hover を持ち、hover:bg-et-hover を持たない",
+      (name) => {
+        render(<Pagination page={2} pageCount={3} onPageChange={() => {}} />);
+        const classes = classesOf(screen.getByRole("button", { name }));
+        expect(classes).toContain("hover:bg-et-btn-hover");
+        expect(classes).not.toContain("hover:bg-et-hover");
+      },
+    );
+  });
+
+  // 10-3-b: 切替の外枠（radiogroup の要素）の地色は --et-hover のままで、ボタンのホバーの色を使わない。
+  describe("切替の外枠（6-3 / 6-14）", () => {
+    it.each([
+      ["RoleSwitcher", <RoleSwitcher key="role" role="Engineer" onChange={() => {}} />],
+      ["ThemeToggle", <ThemeToggle key="theme" theme="light" onChange={() => {}} />],
+    ])("%s の radiogroup は bg-et-hover を持ち、bg-et-btn-hover を持たない", (_name, element) => {
+      render(element);
+      const classes = classesOf(screen.getByRole("radiogroup"));
+      expect(classes).toContain("bg-et-hover");
+      expect(classes).not.toContain("bg-et-btn-hover");
     });
   });
 

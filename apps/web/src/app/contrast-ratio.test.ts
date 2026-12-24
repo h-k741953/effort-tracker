@@ -101,6 +101,7 @@ const PAIRS: ReadonlyArray<{ id: string; fg: string; bg: string; min: number }> 
   { id: "3-11-b", fg: "primary", bg: "surface", min: 4.5 },
   { id: "3-12", fg: "et-primary-hover", bg: "background", min: 4.5 },
   { id: "3-13", fg: "foreground", bg: "et-hover", min: 4.5 },
+  { id: "3-13-b", fg: "surface-foreground", bg: "et-btn-hover", min: 4.5 },
   { id: "3-14", fg: "et-sat", bg: "et-sat-bg", min: 4.5 },
   { id: "3-14-b", fg: "foreground", bg: "et-sat-bg", min: 4.5 },
   { id: "3-14-c", fg: "muted-foreground", bg: "et-sat-bg", min: 4.5 },
