@@ -45,7 +45,7 @@
 ## Re-sync risks（次回の同期で古くなりうるもの）
 
 - `config.json` の `dtsPropsFor.RoleSwitcher` は `Role` の union（`"Engineer" | "Approver"`）の写し。`apps/web/src/lib/role-cookie.ts` の `Role` を変えたら合わせて直す。
-- `.design-sync/tailwind.css` の `@source inline(...)` は、トークン（AC-2 の色のトークン35個）・角丸と影のトークンと、デザインエージェント向けの配置クラスの手書きの一覧。トークンを増減したら直す。`conventions.md` の表も同じ。
+- `.design-sync/tailwind.css` の `@source inline(...)` は、トークン（AC-2 の色のトークン36個）・角丸と影のトークンと、デザインエージェント向けの配置クラスの手書きの一覧。トークンを増減したら直す。`conventions.md` の表も同じ。
 - `.design-sync/previews/*.tsx` は AC-6 の props に依存する。props を変えたらプレビューも直す。
 - プレビューは機械で採点していない（上記）。ブラウザが使えるようになったら、`package-capture.mjs` で採点し直す。
 - `.design-sync/process-shim.mjs` は `next/link` の実装に依存する。Next.js を上げてバンドルが別の Node 専用の値を参照し始めたら、jsdom で `_ds_bundle.js` を評価し直して確かめる。

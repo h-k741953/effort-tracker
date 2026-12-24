@@ -19,7 +19,8 @@ SES／受託向けの勤怠・工数管理アプリの共通コンポーネン�
 | 補足の文字 | `text-muted-foreground` |
 | 枠線 | `border` + `border-border`、入力欄の枠は `border-et-input-border` |
 | 主要操作 | `bg-primary` / `text-primary-foreground` |
-| ホバーの面・淡い面 | `bg-et-hover` / `bg-et-soft` |
+| 一覧の行のホバーの面と切替の外枠・淡い面 | `bg-et-hover` / `bg-et-soft` |
+| ボタンのホバーの地色（`Button` の `secondary` と `Pagination` は持っている） | `hover:bg-et-btn-hover` |
 | 危険・エラー | `bg-danger` / `text-danger-foreground`、文字だけなら `text-danger`、枠は `border-danger`、淡い地は `bg-et-danger-soft` |
 | 状態バッジの地と文字 | `bg-state-draft` / `bg-state-pending-approval` / `bg-state-approved` と、それぞれの `text-state-*-foreground` |
 | カレンダーの土曜・日曜祝日 | `text-et-sat` / `bg-et-sat-bg`、`text-et-sun` / `bg-et-sun-bg`、祝日の札は `bg-et-sun-chip` |
