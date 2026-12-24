@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { linkAppearanceViolations, renderSecondaryButtonClass } from "@/test-support/link-appearance";
 import { SiteHeader } from "./site-header";
 import type { Viewer } from "@/lib/viewer";
 
@@ -87,20 +88,10 @@ describe("個別の AC", () => {
     expect(links[0].getAttribute("href")).toBe("/");
   });
 
-  // L-3: 明色のヘッダーは濃い地のため、--primary の文字とオフセットの無いリングは見えない。
-  it("L-3: ログインへのリンクはヘッダーの文字色で、フォーカスのリングにオフセットを持つ", () => {
+  it("ui-shell-links-loading.md 2-d: ログインへのリンクは secondary のボタンの見た目（2-2〜2-4）", () => {
     render(<SiteHeader viewer={GUEST} theme="light" screen="app" />);
-    const classes = screen.getByRole("link", { name: "ログイン" }).className.split(/\s+/);
-    expect(classes).toEqual(
-      expect.arrayContaining([
-        "text-et-header-foreground",
-        "focus-visible:ring-2",
-        "focus-visible:ring-focus-ring",
-        "focus-visible:ring-offset-2",
-        "focus-visible:ring-offset-background",
-      ]),
-    );
-    expect(classes).not.toContain("text-primary");
+    const link = screen.getByRole("link", { name: "ログイン" });
+    expect(linkAppearanceViolations(link.className, renderSecondaryButtonClass())).toEqual([]);
   });
 
   it("9-6: ログイン中・ログイン画面にはログインへのリンクを出さない", () => {
