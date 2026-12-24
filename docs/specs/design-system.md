@@ -23,7 +23,7 @@ Issue #53 の仕様。**ADR 0015 が「`docs/specs/` に落とす」と定めた
 | `SideNav` の項目の丸印を塗りつぶしにし、選択中（`current` が真）の項目の丸印を `--primary`、選択中でない項目の丸印を `--et-sidebar-muted` の色にする | **人間**（2026-10-14） | 受け皿は D-2-19（6-13-iv・検査 10-3-p・限界 11-52）。AC-6 の props 表の 6-13 の行は変えていない。**丸印の問い合わせ方（項目の内側の `aria-hidden="true"` の要素がちょうど1つ）と、検査の形（バリアントを伴わない語として読むこと、取り違えを読むこと）は AI の起案である。** ホバー時の丸印の色・丸印の大きさ・枠線の有無を人間は決めておらず、本仕様は定めない（6-13-iv・11-52） |
 | 畳み込みの際に AI が補った細部 —— 形のトークンの名前（AC-4-9）、フォントの置き場所・`font-family` の名前・読み込みの組み立て（AC-4-2・4-3-a〜4-3-c）、テーマの Cookie の名前・属性と、それを扱うモジュール（AC-12-3・12-6）、`--danger` / `--surface` の組（3-6-d）、AC-4-5 の対話要素への `select` の追加、リングのオフセットの色（AC-4-5-a）、`AppHeader` の印の角丸（4-4-k） | **AI の起案**（2026-10-13） | 人間の決定（D-2）を条文へ落とすために要った細部であり、業務ルール・ドメイン用語・画面の増減を含まない。**起案者が AI である事実は残る** —— 差し替えるときは人間の判断で置き換える |
 | `SideNav` の改定 —— 6-13 の `SideNavItem` に**選択肢を開く項目**（`options` を持ち `href` を持たない形）を足すこと（6-13 の行）と、その観測可能な形（6-13-v。検査 10-6-q・10-3-p） | **人間**（2026-10-29。`web-screens-implementation-design.md` の Q-8 の明示選択）。**ただし 6-13-v の観測可能な形は AI の起案** | 人間が決めたのは「契約が複数あるときは『今月の入力』の下に契約の選択肢を開く。選択の画面を挟まない」ことである。**6-13-v の形（`button` のロール・`aria-expanded`・現れる位置・閉じると消えること）は AI の起案であり、2026-11-05 人間が PR #156 のマージ時に承認した**（AskUserQuestion で明示選択。6-13-v の本文と同じ扱い）。props のキー（`items`・`footerItems`）は変えていない |
-| リンクの見た目を `Button` の `secondary` に揃えること、ローディング表示の共通部品を1つ足して台帳を14本へ改めること | **人間**（2026-12-23。`ui-shell-links-loading.md` D-2・D-4・D-6・D-10・D-11） | 要求は同仕様が持つ。部品の名前・props と、本仕様の表へ足す行の字面は AI の起案で、同日に人間が承認した（同 D-13。サイドメニューの取得中の項目（6-13 の改定）と、部品の props の `tone`・`pending` は同 D-14。`tone` の `"header"` は、2026-12-24 の人間の決定＝同 D-17）。本仕様の表は、部品を実装する Issue で改める |
+| リンクの見た目を `Button` の `secondary` に揃えること、ローディング表示の共通部品を1つ足して台帳を14本へ改めること | **人間**（2026-12-23。`ui-shell-links-loading.md` D-2・D-4・D-6・D-10・D-11） | 要求は同仕様が持つ。部品の名前・props と、本仕様の表へ足す行の字面は AI の起案で、同日に人間が承認した（同 D-13。サイドメニューの取得中の項目（6-13 の改定）と、部品の props の `tone`・`pending` は同 D-14。`tone` の `"header"` は、2026-12-24 の人間の決定＝同 D-17）。本仕様の表のうち、6-2 は #246 で改めた。残りは、部品を実装する Issue で改める |
 | ライトモードのヘッダーの地をサイドバーと同じ濃紺にすること。ヘッダー専用の色を3つ（2-1-ag〜2-1-ai）足し、暗色の地・文字・下線はそれまでの色を保つこと | **人間**（2026-12-24。AskUserQuestion での明示選択） | 人間が、明色で「ヘッダーが本文と同じ色のため、色の濃いサイドメニューだけが浮いて見える」と指摘し、濃紺を選んだ。トークンの名前と値、下線を地と同じ色にして見えなくすることは AI の起案で、同日に人間が承認した。6-11 の観測可能な形（10-3-b）と下限 3-20 は、その当てはめである |
 
 **この表は「AI が決めてよい」範囲を広げるための表ではなく、どこまでが人間の決定かを取り違えないための表である。** 「AI が起案し、人間が承認」の行は「AI の起案に人間の承認が付いた」状態を表しており、**起案者が AI であった事実は承認によって消えない** —— 値の妥当性を疑う場面では、それが AI の起案であることを前提に人間へ差し替えを諮る。業務ルール・ドメイン用語・画面の増減は、承認の有無にかかわらず本仕様では決めない（AC-7）。
@@ -173,7 +173,7 @@ Issue #53 の仕様。**ADR 0015 が「`docs/specs/` に落とす」と定めた
 | 2-1-d | `--surface-foreground` | `#0f172a` | `#e6e9f2` | 区画の上の文字色 |
 | 2-1-e | `--muted-foreground` | `#475569` | `#9aa4bd` | 補助テキスト（説明・単位・空状態の本文） |
 | 2-1-f | `--border` | `#dfe4ee` | `#243049` | 区画の境界線・区切り線（装飾の線。下限を課さない。3-8） |
-| 2-1-g | `--primary` | `#4338ca` | `#818cf8` | 主要操作・リンク・グラデーションの始点 |
+| 2-1-g | `--primary` | `#4338ca` | `#818cf8` | 主要操作・グラデーションの始点（リンクの文字には使わない。`ui-shell-links-loading.md` 2-3） |
 | 2-1-h | `--primary-foreground` | `#ffffff` | `#0b1020` | `--primary` とグラデーションの上の文字色 |
 | 2-1-i | `--danger` | `#be123c` | `#fb7185` | エラー表示・破壊的操作・超過と不足の表示（2-3） |
 | 2-1-j | `--danger-foreground` | `#ffffff` | `#0b1020` | `--danger` の上の文字色 |
@@ -188,7 +188,7 @@ Issue #53 の仕様。**ADR 0015 が「`docs/specs/` に落とす」と定めた
 | 2-1-s | `--et-danger-soft` | `#fff1f2` | `#2a1424` | `ErrorBanner` の地色 |
 | 2-1-t | `--et-hover` | `#f1f4fb` | `#1a2340` | ホバーの面（`secondary` の `Button`、切替の外枠、一覧の行） |
 | 2-1-u | `--et-soft` | `#eef2ff` | `#1b2442` | 淡い面（稼働の推移の入力中の棒など） |
-| 2-1-v | `--et-primary-hover` | `#3730a3` | `#a5b4fc` | リンクのホバーの文字色 |
+| 2-1-v | `--et-primary-hover` | `#3730a3` | `#a5b4fc` | `--primary` を文字色とするリンクの、ホバーの文字色（そのようなリンクは置かない。AC-3 の「3-11・3-11-b・3-12 の対象」） |
 | 2-1-w | `--et-grad-to` | `#0369a1` | `#38bdf8` | グラデーションの終点（始点は `--primary`） |
 | 2-1-x | `--et-sat` | `#1d4ed8` | `#93c5fd` | カレンダーの土曜の日付・曜日見出しの文字色 |
 | 2-1-y | `--et-sat-bg` | `#eff4ff` | `#141e38` | カレンダーの土曜のマスの地色 |
@@ -260,6 +260,8 @@ Issue #53 の仕様。**ADR 0015 が「`docs/specs/` に落とす」と定めた
 | 3-20 | `--et-header-foreground` / `--et-header` | **4.5:1** |
 
 **3-8 の対象**: 非テキストの下限 3:1 は入力欄の境界線（`--et-input-border`）に課し、`--border` には課さない。`--border` は区画の境界線・区切り線として装飾に使う線であり、テーマ B の値は 3:1 に届かない（人間決定 2026-10-10。D-2-14）。2026-10-10 まで 3-8 は `--border` / `--background` に 3:1 を課していた。限界は 11-51。
+
+**3-11・3-11-b・3-12 の対象**: `--primary` を文字色とするリンクに課す下限である。リンクの見た目は `secondary` のボタンに揃え、`--primary` を文字色にしない（`ui-shell-links-loading.md` AC-2）。使う箇所が無くなっても、組と下限は残す（同 AC-2 の末尾）。
 
 **3-10**: 値を差し替えるときは、差し替えた値でこの表を再計算して満たすこと。**下限そのものを下げない**（下げる判断は人間の承認事項）。
 
@@ -366,7 +368,7 @@ Issue #53 の仕様。**ADR 0015 が「`docs/specs/` に落とす」と定めた
 | # | コンポーネント | 公開 props | 出力・a11y の要求 |
 |---|---|---|---|
 | 6-1 | `StatusBadge` | `state: "Draft" \| "PendingApproval" \| "Approved"` の**1つのみ** | 日本語ラベルを**文字として**出す（`Draft`→`下書き`／`PendingApproval`→`締め済`／`Approved`→`承認済`。P-4）。地色・文字色は `--state-*` を使う。**色だけで区別させない**（`work-month-screen-ui.md` AC-2-1）。**操作者の種別を受け取らないことにより、誰が見ても同一の表示になる**（同 AC-2-2 の構造的な担保） |
-| 6-2 | `Button` | `variant?: "primary" \| "secondary" \| "danger"`（既定 `secondary`）、`children`、および `button` の標準属性 | `<button>` を出力し、`type` の既定を `"button"` にする（フォーム内での意図しない送信を防ぐ）。`disabled` は**多重送信の抑止にのみ**使う（AC-7-2）。`variant` ごとに使うトークンは `primary`→`--primary`/`--primary-foreground`、`danger`→`--danger`/`--danger-foreground`、`secondary`→`--surface`/`--surface-foreground`+`--border`。`primary` は、地色 `--primary` に、`--primary`（始点）から `--et-grad-to`（終点）へのグラデーションを重ねる（`from-primary` / `to-et-grad-to`。文字色は `--primary-foreground`。3-4・3-4-b）。`secondary` のホバーの地色は `--et-hover`（グラデーションとホバーは 2026-10-10 に承認したテーマ B の改定） |
+| 6-2 | `Button` | `variant?: "primary" \| "secondary" \| "danger"`（既定 `secondary`）、`children`、および `button` の標準属性 | `<button>` を出力し、`type` の既定を `"button"` にする（フォーム内での意図しない送信を防ぐ）。`disabled` は**多重送信の抑止にのみ**使う（AC-7-2）。`variant` ごとに使うトークンは `primary`→`--primary`/`--primary-foreground`、`danger`→`--danger`/`--danger-foreground`、`secondary`→`--surface`/`--surface-foreground`+`--border`。`primary` は、地色 `--primary` に、`--primary`（始点）から `--et-grad-to`（終点）へのグラデーションを重ねる（`from-primary` / `to-et-grad-to`。文字色は `--primary-foreground`。3-4・3-4-b）。`secondary` のホバーの地色は `--et-hover`（グラデーションとホバーは 2026-10-10 に承認したテーマ B の改定）。`button.tsx` は `buttonClassName` も輸出する（`ui-shell-links-loading.md` 2-5。公開 props は変えない） |
 | 6-3 | `RoleSwitcher` | `role: Role`、`onChange: (role: Role) => void` | 型 `Role` は **`apps/web/src/lib/role-cookie.ts` の既存の型を輸入して使う**（リテラル union を再定義しない）。選択肢は**ちょうど2つ**（`Engineer`→`技術者`／`Approver`→`承認者`。P-4）。グループにアクセシブル名を与える（6-3-i）。**現在のロールが表示から判別できること**（6-3-ii）。**同一文書に複数置いても、各インスタンスが独立したグループとして振る舞うこと**（6-3-iii）。ゲストへ出すか否かは呼び出し側が決める（`login-ui.md` AC-6-5。本コンポーネントは「ゲスト」を表す値を持たない） |
 | 6-4 | `Card` | `children`、`title?: ReactNode` | 地色 `--surface`、文字色 `--surface-foreground`、境界線 `--border`。`title` があるときは見出し要素として出す |
 | 6-6 | `FieldError` | `id`、`children` | `id` を持つ要素として出力し、`role="alert"` を付ける。文字色は `--danger`。**文言を内蔵しない**（理由の文言は呼び出し側が渡す。AC-7-1） |
