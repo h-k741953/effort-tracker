@@ -183,7 +183,6 @@ flowchart TD
 | 技術者・承認者 | `app` | ロール切替 → テーマ切替 | 6-1・9-2・9-3・9-7 |
 
 - ログインへのリンクの行き先は `/`（C-2）。文言は「ログイン」（出所: 2026-10-29 人間の明示選択（Q-1 = (a)））
-- ログインへのリンクの文字色は `--et-header-foreground`（`text-et-header-foreground`）とし、`text-primary` を使わない。明色のヘッダーの地（`design-system.md` 6-11）の上では `--primary` が約 2.3:1 で読めないためである。フォーカスのリングには `Button` と同じオフセット（`focus-visible:ring-offset-2 focus-visible:ring-offset-background`）を付け、濃い地の上でも見えるようにする。いずれも `ui-shell-links-loading.md` AC-2 の 2-d でボタンの見た目に替えるまでのものである（出所: 2026-12-24 人間の明示選択）
 - `headerSlots` は `header-controls.tsx` から輸出し、表をそのままテストの入出力にする
 
 ### L-4. ロール切替（`role-switch-control.tsx`・`role-switch-client.ts`）
