@@ -87,6 +87,22 @@ describe("個別の AC", () => {
     expect(links[0].getAttribute("href")).toBe("/");
   });
 
+  // L-3: 明色のヘッダーは濃い地のため、--primary の文字とオフセットの無いリングは見えない。
+  it("L-3: ログインへのリンクはヘッダーの文字色で、フォーカスのリングにオフセットを持つ", () => {
+    render(<SiteHeader viewer={GUEST} theme="light" screen="app" />);
+    const classes = screen.getByRole("link", { name: "ログイン" }).className.split(/\s+/);
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "text-et-header-foreground",
+        "focus-visible:ring-2",
+        "focus-visible:ring-focus-ring",
+        "focus-visible:ring-offset-2",
+        "focus-visible:ring-offset-background",
+      ]),
+    );
+    expect(classes).not.toContain("text-primary");
+  });
+
   it("9-6: ログイン中・ログイン画面にはログインへのリンクを出さない", () => {
     for (const [viewer, screenKind] of [
       [ENGINEER, "app"],
